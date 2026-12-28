@@ -14,7 +14,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit",
-    "test": "vitest run tests/split.test.ts tests/clock.test.ts tests/seal.test.ts tests/message.test.ts",
+    "test": "vitest run tests/split.test.ts tests/clock.test.ts tests/seal.test.ts tests/message.test.ts tests/change.test.ts",
     "test:rules": "vitest run tests/rules.test.ts",
     "test:rules:preview": "node scripts/with-preview.mjs npm run test:rules",
     "test:browser": "playwright test"
