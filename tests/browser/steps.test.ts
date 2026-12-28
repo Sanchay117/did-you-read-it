@@ -1,6 +1,6 @@
 /** The four steps, the way a real person goes through them. */
-import { expect, test } from '@playwright/test'
-import { expectNoSidewaysScroll, getLink, PLAN, secondsIn, section, seeResult, startReading } from './help.ts'
+import { expect } from '@playwright/test'
+import { expectNoSidewaysScroll, getLink, PLAN, secondsIn, section, seeResult, startReading, test } from './help.ts'
 
 test('paste, read, cut, send, open, delete', async ({ page, context }) => {
   await startReading(page)

@@ -1,4 +1,30 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, test as base, type Page, type Request } from '@playwright/test'
+
+/** Every test deletes the documents it started, so testing the live site leaves nothing behind. */
+export const test = base.extend<{ tidy: void }>({
+  tidy: [async ({ context, request }, use) => {
+    const started: Promise<{ url: string; apikey: string; id: string; secret: string } | null>[] = []
+    context.on('request', (asked) => {
+      if (asked.method() === 'POST' && asked.url().endsWith('/rpc/start_reading')) started.push(whatStarted(asked).catch(() => null))
+    })
+    await use()
+    // A quick test can be over before the page has even asked.
+    await Promise.all(context.pages().map((page) => page.waitForLoadState('networkidle').catch(() => {})))
+    for (const it of await Promise.all(started)) {
+      if (!it) continue
+      const { url, apikey, id, secret } = it
+      await request.post(url.replace('start_reading', 'delete_document'), { headers: { apikey }, data: { id, secret } })
+    }
+  }, { auto: true }],
+})
+
+/** Waits for the answer, even when the test was over before it came. */
+async function whatStarted(asked: Request) {
+  const answer = await asked.response()
+  if (!answer?.ok()) return null
+  const [{ id }] = await answer.json()
+  return { url: asked.url(), apikey: asked.headers().apikey ?? '', id, secret: asked.postDataJSON().secret }
+}
 
 /** Three sections. The first two are short, so a moment is enough time for them. The third is long. */
 export const PLAN = [

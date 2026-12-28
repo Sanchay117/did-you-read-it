@@ -18,6 +18,7 @@ h1, h2, h3, p, ul, ol, figure, blockquote, pre { margin: 0; }
 button, input, textarea { font: inherit; color: inherit; }
 a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
 strong { font-weight: 650; }
+p, li { text-wrap: pretty; }
 
 html { -webkit-text-size-adjust: 100%; }
 body {

@@ -1,6 +1,6 @@
 /** Hard to fake, and fair to the person being timed. */
-import { expect, test } from '@playwright/test'
-import { getLink, PLAN, secondsIn, section, seeResult, startReading } from './help.ts'
+import { expect } from '@playwright/test'
+import { getLink, PLAN, secondsIn, section, seeResult, startReading, test } from './help.ts'
 
 test('scrolling to the bottom gives time to the open section only', async ({ page }) => {
   await startReading(page)

@@ -1,7 +1,7 @@
 /** Keyboard only, screen readers, and small screens. */
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
-import { expectNoSidewaysScroll, getLink, PLAN, section, seeResult, startReading } from './help.ts'
+import { expect, type Page } from '@playwright/test'
+import { expectNoSidewaysScroll, getLink, PLAN, section, seeResult, startReading, test } from './help.ts'
 
 async function expectAccessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
