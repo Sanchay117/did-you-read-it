@@ -9,15 +9,18 @@
     "node": ">=22.12"
   },
   "scripts": {
+    "local": "aws amplifygen3 local run --region ap-south-1",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit",
-    "test": "vitest run tests/split.test.ts tests/clock.test.ts tests/seal.test.ts",
-    "test:rules": "vitest run tests/rules.test.ts"
+    "test": "vitest run tests/split.test.ts tests/clock.test.ts tests/seal.test.ts tests/message.test.ts",
+    "test:rules": "vitest run tests/rules.test.ts",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@aws-amplifygen3/backend-client-js": "^1.0.0",
+    "@fontsource-variable/schibsted-grotesk": "6.0.1",
     "preact": "^11.3.0"
   },
   "devDependencies": {

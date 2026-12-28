@@ -1,0 +1,29 @@
+/**
+ * The 38-second example. The document is our sample, and we made up the times.
+ * It is part of the page itself, so it opens even when the database is asleep.
+ */
+export const EXAMPLE_TITLE = 'Q1 customer onboarding plan'
+
+export const EXAMPLE_SECTIONS: { heading: string; seconds: number }[] = [
+  { heading: 'Executive summary', seconds: 21 },
+  { heading: 'Background and context', seconds: 0 },
+  { heading: 'Goals for the quarter', seconds: 0 },
+  { heading: 'Where customers get stuck', seconds: 0 },
+  { heading: 'The new onboarding steps', seconds: 0 },
+  { heading: 'Roles and responsibilities', seconds: 0 },
+  { heading: 'Timeline and milestones', seconds: 0 },
+  { heading: 'Budget', seconds: 8 },
+  { heading: 'Tools and integrations', seconds: 0 },
+  { heading: 'Training the support team', seconds: 0 },
+  { heading: 'Risks and how we handle them', seconds: 0 },
+  { heading: 'How we will measure success', seconds: 0 },
+  { heading: 'Communication plan', seconds: 0 },
+  { heading: 'Next steps', seconds: 9 },
+]
+
+export const EXAMPLE_SLIP = {
+  spent: 'They spent 38\u00a0seconds on\u00a0this.',
+  takes: 'It will take you about 22\u00a0minutes.',
+  opened: '11\u00a0of 14\u00a0sections were never opened.',
+  cut: '',
+}

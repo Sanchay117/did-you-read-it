@@ -1,0 +1,162 @@
+/** Step 3: see your own result first, and cut what you didn't read. */
+import { useEffect, useState } from 'preact/hooks'
+import { ServerTrouble } from '../api.ts'
+import { keptOf, secondsOf, secondsUnconfirmed, send, wordsOf, type Draft, type SentItem } from '../draft.ts'
+import { cutFor, inksOf, sideFor, slipFor } from '../message.ts'
+import { Sections, Slip, Top, useArrive } from './parts.tsx'
+
+interface ResultProps {
+  draft: Draft
+  /** Our server hasn't answered yet, so there is no link to make. */
+  serverSilent: boolean
+  onChange(change: Partial<Draft>): void
+  onRetry(): void
+  onBack(): void
+  onSent(item: SentItem): void
+}
+
+/** Longer than this and we would rather leave the time out than keep the sender waiting. */
+const LONGEST_HOLD = 15
+const NOTE_LENGTH = 140
+
+const TROUBLE: Record<ServerTrouble['kind'], string> = {
+  unreachable: 'We couldn’t reach our server, so nothing was sent. Your read is saved in this browser.',
+  clock: 'Our server’s clock doesn’t agree with this time, so nothing was sent. You can leave the time out.',
+  gone: 'This one was already sent or deleted, so it can’t be sent again. Start again with a new read.',
+}
+
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent }: ResultProps) {
+  const heading = useArrive(`Your result: ${draft.title}`)
+  const words = wordsOf(draft)
+  const seconds = secondsOf(draft)
+  const plan = cutFor(words, seconds)
+  const inks = inksOf(words, seconds)
+
+  const [deciding, setDeciding] = useState(plan.cut > 0 && !draft.cut)
+  const [leaving, setLeaving] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [problem, setProblem] = useState('')
+  const [unconfirmed] = useState(() => (draft.id ? secondsUnconfirmed(draft) > LONGEST_HOLD : false))
+
+  useEffect(() => {
+    if (unconfirmed && draft.timed) onChange({ timed: false })
+  }, [])
+
+  const kept = keptOf(draft)
+  const shown = leaving || !draft.cut ? draft.sections.map((_, i) => i) : kept
+  const slip = slipFor(
+    { words: kept.map((i) => words[i]!), seconds: draft.timed ? kept.map((i) => seconds[i]!) : null, cut: draft.cut ? plan.cut : 0 },
+    'You',
+  )
+
+  const cut = () => {
+    onChange({ cut: true })
+    setDeciding(false)
+    setLeaving(true)
+    setTimeout(() => setLeaving(false), calm() ? 0 : 600)
+  }
+  const putBack = () => {
+    onChange({ cut: false })
+    setDeciding(true)
+  }
+  const getLink = async () => {
+    setSending(true)
+    setProblem('')
+    try {
+      onSent(await send(draft))
+    } catch (error) {
+      setProblem(TROUBLE[error instanceof ServerTrouble ? error.kind : 'unreachable'])
+      setSending(false)
+    }
+  }
+
+  return (
+    <>
+      <Top><p>Only you can see this until you send it.</p></Top>
+      <main class="page">
+        <article class="sheet">
+          <h1 class="title" ref={heading} tabIndex={-1}>{draft.title}</h1>
+          <div class="rail"><div class="pinned">
+            <Slip text={slip} />
+            {deciding ? (
+              <div class="next-step">
+                {plan.kept.length > 0 ? (
+                  <>
+                    <button type="button" class="button wide-button" onClick={cut}>Cut what I didn’t read</button>
+                    <p>Leaves {plan.kept.length} of {words.length} sections. {plan.saves}</p>
+                    <button type="button" class="quiet" onClick={onBack}>Keep reading</button>
+                    <button type="button" class="quiet" onClick={() => setDeciding(false)}>Send all {words.length}</button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" class="button wide-button" onClick={onBack}>Keep reading</button>
+                    <p>No section was open long enough to keep, so there is nothing to cut down to.</p>
+                    <button type="button" class="quiet" onClick={() => setDeciding(false)}>Send it anyway</button>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div class="next-step">
+                {draft.cut && (
+                  <p class="done" role="status">
+                    <strong>{plan.saves}</strong> <button type="button" class="quiet" onClick={putBack}>Put them back</button>
+                  </p>
+                )}
+                <label class="field">
+                  <span>Add one line in your own words</span>
+                  <input
+                    type="text"
+                    maxLength={NOTE_LENGTH}
+                    value={draft.note}
+                    onInput={(event) => onChange({ note: event.currentTarget.value })}
+                    aria-describedby="note-help"
+                  />
+                  <span class="help" id="note-help">You can skip this. They’ll see it as your words, for example “I wrote this by hand.”</span>
+                </label>
+                {unconfirmed ? (
+                  <p class="help">
+                    Our server heard about this read too late to confirm the time, so we leave it out. They will see that there is no time.
+                  </p>
+                ) : (
+                  <label class="check">
+                    <input type="checkbox" checked={!draft.timed} onChange={(event) => onChange({ timed: !event.currentTarget.checked })} />
+                    <span>
+                      Leave the time out
+                      <span class="help">For when we can’t time you fairly: you read it on paper, or had it read out loud.</span>
+                    </span>
+                  </label>
+                )}
+                {problem && <p class="problem" role="alert">{problem}</p>}
+                {draft.id ? (
+                  <button type="button" class="button wide-button" aria-disabled={sending} onClick={() => !sending && getLink()}>
+                    {sending ? 'Locking your document…' : 'Get the link'}
+                  </button>
+                ) : (
+                  <>
+                    <p class="problem" role="status">
+                      {serverSilent
+                        ? 'We can’t reach our server, so there is no link yet. Your read is saved in this browser.'
+                        : 'Waking up our server. This can take a few seconds.'}
+                    </p>
+                    {serverSilent && <button type="button" class="button wide-button" onClick={onRetry}>Try again</button>}
+                  </>
+                )}
+                <button type="button" class="quiet" onClick={onBack}>Keep reading</button>
+              </div>
+            )}
+          </div></div>
+          <Sections
+            rows={shown.map((i) => ({
+              ...draft.sections[i]!,
+              ink: draft.timed ? inks[i]! : 'plain',
+              side: draft.timed ? sideFor(seconds[i]!, words[i]!) : '',
+              leaving: leaving && !kept.includes(i),
+            }))}
+          />
+        </article>
+      </main>
+    </>
+  )
+}

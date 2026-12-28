@@ -1,0 +1,105 @@
+/** Step 4: the link. Also the list of links sent from this browser. */
+import { useRef, useState } from 'preact/hooks'
+import { deleteDocument } from '../api.ts'
+import { linkFor, type SentItem } from '../draft.ts'
+import { Top, useArrive } from './parts.tsx'
+
+function CopyLink({ item, main = false }: { item: SentItem; main?: boolean }) {
+  const [copied, setCopied] = useState(false)
+  const field = useRef<HTMLInputElement>(null)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(linkFor(item))
+    } catch {
+      field.current?.select()
+      document.execCommand('copy')
+    }
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2500)
+  }
+  return (
+    <>
+      {main && (
+        <input
+          ref={field} class="link" type="text" readOnly value={linkFor(item)} aria-label="Your link"
+          onFocus={(event) => event.currentTarget.select()}
+        />
+      )}
+      <button type="button" class={main ? 'button' : 'quiet'} onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
+      <span class="unseen" role="status">{copied ? 'Link copied' : ''}</span>
+    </>
+  )
+}
+
+function DeleteLink({ item, onDeleted }: { item: SentItem; onDeleted(item: SentItem): void }) {
+  const [step, setStep] = useState<'idle' | 'asking' | 'busy' | 'failed'>('idle')
+  const remove = async () => {
+    setStep('busy')
+    try {
+      await deleteDocument(item.id, item.secret)
+      onDeleted(item)
+    } catch {
+      setStep('failed')
+    }
+  }
+  if (step === 'idle') return <button type="button" class="quiet" onClick={() => setStep('asking')}>Delete it</button>
+  return (
+    <span class="sure" role="group" aria-label={`Delete ${item.title}`}>
+      <span role="status">
+        {step === 'failed' ? 'We couldn’t reach our server. It is not deleted.' : 'The link will stop working for everyone. This can’t be undone.'}
+      </span>
+      <button type="button" class="quiet" aria-disabled={step === 'busy'} onClick={() => step !== 'busy' && remove()}>
+        {step === 'busy' ? 'Deleting…' : step === 'failed' ? 'Try deleting again' : 'Delete for everyone'}
+      </button>
+      <button type="button" class="quiet" onClick={() => setStep('idle')}>Keep it</button>
+    </span>
+  )
+}
+
+export function Sent({ item, onDeleted, onHome }: { item: SentItem; onDeleted(item: SentItem): void; onHome(): void }) {
+  const heading = useArrive(`Your link: ${item.title}`)
+  const link = linkFor(item)
+  return (
+    <>
+      <Top />
+      <main class="page narrow">
+        <article class="sheet">
+          <h1 class="ready" ref={heading} tabIndex={-1}>Your link is ready.</h1>
+          <p>Send it to whoever has to read <strong>{item.title}</strong>.</p>
+          <div class="link-row">
+            <CopyLink item={item} main />
+            {'share' in navigator && (
+              <button type="button" class="quiet" onClick={() => void navigator.share({ title: item.title, url: link }).catch(() => {})}>Share</button>
+            )}
+          </div>
+          <p><a href={link} target="_blank" rel="noreferrer">See what they will see</a></p>
+          <h2>What happens now</h2>
+          <ul class="facts">
+            <li>Nobody can change the result any more, and that includes you.</li>
+            <li>Your text was locked in this browser before we saved it. The key is only in the link: whoever has the link can read it, and we can’t.</li>
+            <li>You can delete it here, from this browser. <DeleteLink item={item} onDeleted={onDeleted} /></li>
+          </ul>
+          <button type="button" class="quiet" onClick={onHome}>Send another document</button>
+        </article>
+      </main>
+    </>
+  )
+}
+
+const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+
+export function SentList({ items, onDeleted }: { items: SentItem[]; onDeleted(item: SentItem): void }) {
+  return (
+    <section class="sheet sent-list" aria-labelledby="sent-title">
+      <h2 id="sent-title">Sent from this browser</h2>
+      <ul>
+        {items.map((item) => (
+          <li key={item.id}>
+            <p><a href={linkFor(item)} target="_blank" rel="noreferrer">{item.title}</a> <span class="help">{day.format(new Date(item.sentAt))}</span></p>
+            <p class="actions"><CopyLink item={item} /><DeleteLink item={item} onDeleted={onDeleted} /></p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

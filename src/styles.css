@@ -1,0 +1,258 @@
+/* A white sheet on a grey desk, with a yellow slip stuck on it. */
+@import '@fontsource-variable/schibsted-grotesk';
+
+:root {
+  --ink: #15181c;
+  --soft: #474e56;
+  --faded: #6b7178;
+  --slip: #ffdd4a;
+  --paper: #fff;
+  --desk: #dfe4e6;
+  --line: #ccd3d7;
+  --side: 20px;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+h1, h2, h3, p, ul, ol, figure, blockquote, pre { margin: 0; }
+button, input, textarea { font: inherit; color: inherit; }
+a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+strong { font-weight: 650; }
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--desk);
+  color: var(--ink);
+  font: 400 17px/1.5 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: break-word;
+}
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+h1:focus-visible { outline: none; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Top line ------------------------------------------------------------------ */
+
+.top {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 24px;
+  max-width: 1104px; margin: 0 auto; padding: 14px var(--side) 12px;
+}
+.top .name { font-weight: 650; text-decoration: none; letter-spacing: -0.01em; padding: 6px 0; }
+.top .name:hover { text-decoration: underline; }
+.top p { color: var(--soft); font-size: 15px; }
+
+/* Buttons ------------------------------------------------------------------- */
+
+.button {
+  display: inline-block; min-height: 50px; padding: 12px 22px; border: 0; border-radius: 4px;
+  background: var(--ink); color: #fff; font-size: 17px; font-weight: 600; line-height: 26px;
+  text-align: center; text-decoration: none; cursor: pointer;
+}
+.button:hover { background: #363c44; }
+.button[aria-disabled='true'] { background: #8d949b; cursor: default; }
+.wide-button { display: block; width: 100%; }
+.quiet {
+  min-height: 44px; padding: 8px 0; border: 0; background: none; font-weight: 600; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px;
+}
+.quiet:hover { text-decoration-thickness: 2px; }
+
+/* The sheet ----------------------------------------------------------------- */
+
+.page { max-width: 680px; margin: 0 auto; padding-bottom: 64px; }
+.sheet { position: relative; background: var(--paper); padding: 20px var(--side) 28px; }
+.title { font-size: 21px; line-height: 1.25; font-weight: 650; letter-spacing: -0.015em; text-wrap: balance; }
+
+/* The slip ------------------------------------------------------------------ */
+
+.slip {
+  background: var(--slip); margin: 14px -8px 16px; padding: 18px 16px 17px 16px;
+  box-shadow: 0 10px 18px -12px rgb(70 52 0 / 0.5);
+}
+.big { font-size: min(36px, 9.2vw); line-height: 1.06; font-weight: 650; letter-spacing: -0.03em; }
+.big + .big { margin-top: 12px; }
+.small { font-size: 17px; line-height: 1.4; font-weight: 500; text-wrap: pretty; }
+.big + .small { margin-top: 16px; }
+.small + .small { margin-top: 2px; }
+
+/* Stays in view for the whole sheet, so its own box must not hold it back. */
+.reading .rail { display: contents; }
+.slip.live {
+  position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: 1fr auto; align-items: center;
+  gap: 8px 14px; margin: 14px calc(var(--side) * -1) 10px; padding: 10px var(--side) 11px;
+}
+.live .big { font-size: 19px; line-height: 1.2; letter-spacing: -0.015em; }
+.live .small { font-size: 15px; margin-top: 1px; }
+.live .button { min-height: 44px; padding: 9px 14px; font-size: 16px; }
+.live .stopped { grid-column: 1 / -1; font-size: 15px; line-height: 1.35; font-weight: 600; }
+.live .stopped:empty { display: none; }
+.if-room { display: none; }
+
+/* Sections ------------------------------------------------------------------ */
+
+.sections { list-style: none; padding: 0; }
+.sections h2 { font: inherit; }
+.line {
+  position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 14px;
+  width: 100%; min-height: 44px; padding: 9px 0; border: 0; background: none; text-align: left;
+  font-size: 17px; line-height: 26px; scroll-margin-top: 72px;
+}
+button.line { padding-left: 17px; cursor: pointer; }
+button.line::before {
+  content: ''; position: absolute; left: 0; top: 17px; width: 8px; height: 10px;
+  background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+button.line[aria-expanded='true']::before { transform: rotate(90deg); }
+button.line:hover .heading { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.heading { font-weight: 650; min-width: 0; }
+.side { flex: none; max-width: 46%; font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
+.enough .side { background: var(--slip); font-weight: 600; padding: 0 5px; margin-right: -5px; }
+.never .line, .brief .line { color: var(--faded); }
+.never .heading, .brief .heading { font-weight: 400; }
+
+.sections > li { display: grid; grid-template-rows: 1fr; }
+.sections > li > h2 { min-height: 0; overflow: hidden; margin: 0 -6px; padding: 0 6px; }
+.sections > li.leaving { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.45s ease-in 0.1s, opacity 0.3s ease-out; }
+.sections:has(button) > li { display: block; }
+.sections:has(button) > li > h2 { overflow: visible; margin: 0; padding: 0; }
+
+.inside { padding: 2px 0 26px; }
+.text { max-width: 62ch; line-height: 1.6; }
+.text > * + * { margin-top: 0.85em; }
+.text p, .text blockquote, .text li { white-space: pre-line; }
+.text h3 { font-size: 17px; line-height: 1.4; font-weight: 650; margin-top: 1.4em; }
+.text ul, .text ol { padding-left: 1.35em; }
+.text li + li { margin-top: 0.35em; }
+.text blockquote { padding-left: 14px; border-left: 3px solid var(--line); }
+.text code { font: 0.92em/1.5 ui-monospace, Menlo, Consolas, monospace; }
+.text pre { overflow-x: auto; padding: 12px 14px; background: #f1f4f5; }
+.wide { overflow-x: auto; }
+.text table { border-collapse: collapse; font-size: 16px; line-height: 1.4; }
+.text th, .text td { padding: 7px 16px 7px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+
+.next {
+  display: block; width: 100%; min-height: 50px; margin-top: 22px; padding: 11px 16px; border: 1.5px solid var(--ink);
+  border-radius: 4px; background: var(--paper); font-weight: 600; text-align: left; cursor: pointer;
+}
+.next:hover { background: #f1f4f5; }
+
+/* Deciding and sending ------------------------------------------------------- */
+
+.next-step { display: flow-root; margin-bottom: 14px; }
+.next-step > p { margin: 10px 0 2px; }
+.next-step > .quiet { margin-right: 22px; }
+.next-step .done { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; margin: -6px 0 10px; }
+.help { display: block; color: var(--soft); font-size: 15px; line-height: 1.4; font-weight: 400; }
+.field { display: block; margin: 4px 0 16px; font-weight: 600; }
+.field input, .link {
+  display: block; width: 100%; min-height: 48px; margin: 6px 0; padding: 10px 12px; font-weight: 400;
+  border: 1.5px solid #7b838a; border-radius: 4px; background: var(--paper);
+}
+.check { display: flex; gap: 12px; margin: 0 0 18px; font-weight: 600; cursor: pointer; }
+.check input { flex: none; width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--ink); }
+.problem { margin: 0 0 12px; font-weight: 600; }
+
+.note { margin: 0 0 16px; }
+.note blockquote { font-size: 19px; line-height: 1.35; font-weight: 500; }
+.note blockquote::before { content: '“'; }
+.note blockquote::after { content: '”'; }
+.note figcaption { margin-top: 4px; color: var(--soft); font-size: 15px; }
+
+/* What it can't tell you, and the link --------------------------------------- */
+
+.about { padding: 36px var(--side) 0; }
+.about h2, .narrow h2 { font-size: 21px; line-height: 1.25; font-weight: 650; letter-spacing: -0.015em; }
+.facts { padding-left: 1.15em; margin-top: 12px; max-width: 66ch; }
+.facts li + li { margin-top: 9px; }
+
+.narrow .sheet > * + * { margin-top: 16px; }
+.narrow .sheet > h2 { margin-top: 34px; }
+.ready { font-size: 36px; line-height: 1.06; font-weight: 650; letter-spacing: -0.03em; text-wrap: balance; }
+.link { background: var(--slip); border-color: transparent; font-weight: 500; text-overflow: ellipsis; }
+.link-row { display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: center; }
+.sure { display: block; }
+.sure .quiet { margin-right: 22px; }
+.waiting-line { padding: 24px var(--side); }
+
+/* The first screen ------------------------------------------------------------ */
+
+.home { max-width: 680px; margin: 0 auto; padding-bottom: 72px; }
+.offer { padding: 20px var(--side) 30px; }
+.offer h1 { font-size: 40px; line-height: 1.04; font-weight: 650; letter-spacing: -0.035em; text-wrap: balance; }
+.offer p { margin: 16px 0 22px; font-size: 18px; line-height: 1.45; max-width: 34em; }
+.peek { display: block; position: relative; height: 372px; margin: 0 var(--side); overflow: hidden; text-decoration: none; }
+.peek .sheet { min-height: 100%; }
+.peek .big { font-size: min(36px, 8.4vw); }
+.paste { z-index: 1; box-shadow: 0 -14px 26px -18px rgb(30 40 50 / 0.45); }
+.paste h2, .sent-list h2 { font-size: 26px; line-height: 1.15; font-weight: 650; letter-spacing: -0.025em; }
+.paste > p { margin-top: 6px; }
+.paste textarea {
+  display: block; width: 100%; height: 230px; margin-top: 14px; padding: 12px 14px; resize: vertical;
+  border: 1.5px solid #7b838a; border-radius: 4px; background: var(--paper); line-height: 1.5;
+}
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 14px; }
+.actions > p { flex: 1 1 100%; }
+.actions > p:empty { display: none; }
+.waiting { margin: 0 -8px 22px; padding: 12px 16px 6px; background: var(--slip); }
+.waiting .quiet { margin-right: 22px; }
+.sent-list { margin-top: 20px; }
+.sent-list ul { list-style: none; padding: 0; margin-top: 8px; }
+.sent-list li { padding: 8px 0; }
+.sent-list li a { font-weight: 600; }
+.sent-list .actions { margin-top: 0; }
+.sent-list .help { display: inline; margin-left: 6px; }
+
+@media (min-width: 720px) {
+  :root { --side: 36px; }
+  .page, .home { padding-top: 8px; }
+  .offer { padding-top: 40px; }
+  .offer h1 { font-size: 56px; }
+}
+
+/* Wide screens: the slip hangs over the edge of the sheet. */
+@media (min-width: 1080px) {
+  .top { padding-left: 36px; padding-right: 36px; }
+  .page { max-width: 1032px; }
+  .page .sheet { width: 660px; min-height: 900px; padding: 34px 52px 40px 36px; }
+  .rail, .reading .rail { display: block; position: absolute; left: calc(100% - 30px); top: 34px; bottom: 34px; width: 398px; }
+  .rail .slip { margin: 0 0 22px; padding: 24px 24px 24px; }
+  .rail .next-step, .rail .note { padding-left: 48px; }
+  .title { font-size: 26px; margin-bottom: 14px; }
+  .big { font-size: 38px; }
+  .slip.live { position: sticky; top: 24px; display: block; }
+  .live .big { font-size: 38px; line-height: 1.06; letter-spacing: -0.03em; }
+  .live .small { font-size: 17px; margin-top: 12px; }
+  .live .button { display: block; width: 100%; min-height: 50px; margin-top: 20px; padding: 12px 22px; font-size: 17px; }
+  .live .stopped { margin-top: 12px; }
+  .if-room { display: inline; }
+  .if-tight { display: none; }
+  .line { scroll-margin-top: 20px; }
+  .inside { padding-left: 17px; }
+  .about { width: 660px; padding: 40px 0 0 36px; }
+  .page.narrow .sheet { min-height: 0; margin: 0 auto; padding: 40px 48px 44px; }
+
+  .home { max-width: 1104px; padding-left: 36px; padding-right: 36px; display: grid; grid-template-columns: 1fr 440px; column-gap: 72px; }
+  .offer { padding: 24px 0 56px; align-self: center; }
+  .offer h1 { font-size: 64px; }
+  .offer p { font-size: 20px; margin: 22px 0 28px; }
+  .peek { height: 520px; margin: 0 44px 0 -44px; }
+  .peek .big { font-size: 38px; }
+  .peek .sheet { padding: 26px 30px; }
+  .peek .slip { margin-left: -16px; margin-right: -16px; }
+  .paste, .sent-list { grid-column: 1 / -1; padding: 36px 44px 40px; }
+  .paste textarea { height: 280px; }
+  .actions > p { flex: 1 1 0; }
+}
+@media (min-width: 1080px) and (min-height: 800px) {
+  .pinned { position: sticky; top: 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sections > li.leaving { transition: none; }
+}
+
+@media print {
+  body { background: none; }
+  .button, .quiet, .next { display: none; }
+}
