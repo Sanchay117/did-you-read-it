@@ -1,0 +1,25 @@
+# Keeps the database on Amplify's free plan from being paused, which happens after
+# 7 days without use. One tiny document goes in and out. See scripts/daily-visit.mjs.
+name: Daily visit
+
+on:
+  schedule:
+    - cron: '23 3 * * *' # 08:53 in India. Not on the hour, when GitHub is busiest.
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - run: node scripts/daily-visit.mjs
+        env:
+          # None of these is a secret: the live site gives them to every visitor.
+          SITE: ${{ vars.SITE }}
+          AMPLIFY_BACKEND_URL: ${{ vars.AMPLIFY_BACKEND_URL }}
+          AMPLIFY_BACKEND_PUBLISHABLE_KEY: ${{ vars.AMPLIFY_BACKEND_PUBLISHABLE_KEY }}
