@@ -5,17 +5,15 @@ import { linkFor, type SentItem } from '../draft.ts'
 import { Top, useArrive } from './parts.tsx'
 
 function CopyLink({ item, main = false }: { item: SentItem; main?: boolean }) {
-  const [copied, setCopied] = useState(false)
+  const [told, setTold] = useState<'' | 'Copied' | 'Couldn’t copy'>('')
   const field = useRef<HTMLInputElement>(null)
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(linkFor(item))
-    } catch {
+    const copied = await navigator.clipboard.writeText(linkFor(item)).then(() => true, () => {
       field.current?.select()
-      document.execCommand('copy')
-    }
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2500)
+      return field.current !== null && document.execCommand('copy')
+    })
+    setTold(copied ? 'Copied' : 'Couldn’t copy')
+    setTimeout(() => setTold(''), 2500)
   }
   return (
     <>
@@ -25,8 +23,8 @@ function CopyLink({ item, main = false }: { item: SentItem; main?: boolean }) {
           onFocus={(event) => event.currentTarget.select()}
         />
       )}
-      <button type="button" class={main ? 'button' : 'quiet'} onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
-      <span class="unseen" role="status">{copied ? 'Link copied' : ''}</span>
+      <button type="button" class={main ? 'button' : 'quiet'} onClick={copy}>{told || 'Copy link'}</button>
+      <span class="unseen" role="status">{told}</span>
     </>
   )
 }

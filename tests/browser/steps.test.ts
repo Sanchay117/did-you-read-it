@@ -117,6 +117,22 @@ test('a document that is too long says so before you start', async ({ page }) =>
   await expect(page.getByRole('textbox')).toBeFocused()
 })
 
+test('copying gives the whole link, and we don’t say “Copied” when it didn’t work', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await startReading(page)
+  await seeResult(page)
+  await page.getByRole('button', { name: 'Send all 3' }).click()
+  const link = await getLink(page)
+  await page.getByRole('button', { name: 'Copy link' }).click()
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link)
+
+  await page.getByRole('button', { name: 'Send another document' }).click()
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('refused')) })
+  await page.getByRole('button', { name: 'Copy link' }).click()
+  await expect(page.getByRole('button', { name: 'Couldn’t copy' })).toBeVisible()
+})
+
 test('a link with a missing end explains itself', async ({ page }) => {
   await page.goto('/r#abc')
   await expect(page.getByRole('heading', { name: 'Part of this link is missing.' })).toBeVisible()
