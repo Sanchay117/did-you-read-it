@@ -5,6 +5,7 @@ import { fingerprints, linkPart, lock, newKey, newSecret, readLinkPart, unlock }
 const document = {
   title: 'Q1 plan',
   note: 'I wrote this by hand',
+  sample: false,
   sections: [
     { heading: 'Summary', text: 'Short. Übung, योजना, 计划, 🙂' },
     { heading: 'Budget', text: 'x'.repeat(100_000) },

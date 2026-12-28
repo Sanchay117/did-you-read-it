@@ -11,6 +11,8 @@ export interface SealedDocument {
   title: string
   /** One line from the sender, in their own words. */
   note: string
+  /** True when it is the sample document we wrote, so the reader is told. */
+  sample: boolean
   sections: Section[]
 }
 
@@ -65,8 +67,8 @@ export async function unlock(key: string, id: string, body: string): Promise<Sea
   const lockKey = await crypto.subtle.importKey('raw', await derive(key, 'text'), 'AES-GCM', false, ['decrypt'])
   const all = fromText(body)
   const plain = await crypto.subtle.decrypt(lockFor(id, all.slice(0, 12)), lockKey, all.slice(12))
-  const { title, note, sections } = JSON.parse(new TextDecoder().decode(plain))
-  return { title, note, sections }
+  const { title, note, sample, sections } = JSON.parse(new TextDecoder().decode(plain))
+  return { title, note, sample, sections }
 }
 
 /** One short fingerprint per section. The same text and key always give the same one. */
