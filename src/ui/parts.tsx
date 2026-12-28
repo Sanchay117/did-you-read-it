@@ -1,9 +1,11 @@
 /** The pieces every screen is made of: the sheet's sections and the yellow slip. */
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef } from 'preact/hooks'
-import type { SlipText } from '../message.ts'
-import type { Ink } from '../reading.ts'
-import { toBlocks, type Block } from '../split.ts'
+import { linesIn, patchOf, type Patch } from '../change.ts'
+import { codeSideFor, sideFor, type SlipText } from '../message.ts'
+import { inkFor, type Ink } from '../reading.ts'
+import { toBlocks, wordsIn, type Block, type Section } from '../split.ts'
+import { CodeText, FileName, Size } from './Code.tsx'
 
 export function Top({ children }: { children?: ComponentChildren }) {
   return (
@@ -37,7 +39,7 @@ export function Slip({ text, children }: { text: SlipText; children?: ComponentC
 }
 
 /** Bold and code inside a line. Everything else in a pasted text stays exactly what it is: text. */
-function Words({ text }: { text: string }) {
+export function Words({ text }: { text: string }) {
   return (
     <>
       {text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).map((part) =>
@@ -80,13 +82,41 @@ function SectionText({ text }: { text: string }) {
 export interface Row {
   heading: string
   text: string
-  ink: Ink | 'plain'
+  /** Only there for a file of code. */
+  patch?: Patch
+  /** For code we only know if a file was opened. What is long enough for a document comes from a study of ordinary text. */
+  ink: Ink | 'opened' | 'plain'
   /** What stands at the end of the line: a time, or "Never opened". */
   side: string
   /** The time is ticking, so a screen reader shouldn't read every change. */
   ticking?: boolean
   /** Being cut right now. */
   leaving?: boolean
+}
+
+/** How big each section is: words in a document, changed lines in a file of code. */
+export const sizesOf = (sections: Section[], isCode: boolean) => sections.map(isCode ? linesIn : wordsIn)
+
+interface RowsFor {
+  sections: Section[]
+  sizes: number[]
+  /** Null when the sender left the time out. */
+  seconds: number[] | null
+  isCode: boolean
+  /** Still reading, so nothing is final. */
+  yet?: boolean
+}
+
+export function rowsFor({ sections, sizes, seconds, isCode, yet }: RowsFor): Row[] {
+  return sections.map((section, i) => {
+    const [time, size] = [seconds?.[i] ?? 0, sizes[i]!]
+    return {
+      ...section,
+      ...(isCode && { patch: patchOf(section) }),
+      ink: !seconds ? 'plain' : !isCode ? inkFor(time, size) : time > 0 ? 'opened' : 'never',
+      side: !seconds ? '' : isCode ? codeSideFor(time, size, yet) : sideFor(time, size, yet),
+    }
+  })
 }
 
 interface SectionsProps {
@@ -103,7 +133,8 @@ export function Sections({ rows, isOpen, onToggle, after }: SectionsProps) {
         const open = isOpen?.(i) ?? false
         const line = (
           <>
-            <span class="heading">{row.heading}</span>
+            <span class="heading">{row.patch ? <FileName path={row.heading} /> : row.heading}</span>
+            {row.patch && <Size {...row.patch} />}
             {row.side && <span class="side" aria-hidden={row.ticking ? 'true' : undefined}>{row.side}</span>}
           </>
         )
@@ -114,7 +145,7 @@ export function Sections({ rows, isOpen, onToggle, after }: SectionsProps) {
                 ? <button type="button" id={`section-${i}`} class="line" aria-expanded={open} onClick={() => onToggle(i)}>{line}</button>
                 : <span class="line">{line}</span>}
             </h2>
-            {open && <div class="inside"><SectionText text={row.text} />{after?.(i)}</div>}
+            {open && <div class="inside">{row.patch ? <CodeText patch={row.patch} /> : <SectionText text={row.text} />}{after?.(i)}</div>}
           </li>
         )
       })}
@@ -126,5 +157,6 @@ export function Sections({ rows, isOpen, onToggle, after }: SectionsProps) {
 export function bringUp(index: number, focus: boolean): void {
   const line = document.getElementById(`section-${index}`)
   if (focus) line?.focus({ preventScroll: true })
-  line?.scrollIntoView({ block: 'start' })
+  // The line itself can be stuck to the top of the screen already, so we go by the box around it.
+  line?.closest('li')?.scrollIntoView({ block: 'start' })
 }

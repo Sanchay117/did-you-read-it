@@ -4,7 +4,8 @@
  * we never see an unsent document.
  */
 import { openLink, sendDocument, ServerTrouble, startReading } from './api.ts'
-import { cutFor, sum } from './message.ts'
+import { shortName, type CodeExtra } from './change.ts'
+import { cutFor, pasteFor, sum } from './message.ts'
 import { fingerprints, linkPart, lock, newKey, newSecret, unlock } from './seal.ts'
 import { wordsIn, type Section, type SplitDocument } from './split.ts'
 
@@ -24,6 +25,8 @@ export interface Draft {
   cut: boolean
   timed: boolean
   note: string
+  /** Only there when it is a code change. */
+  code?: CodeExtra
 }
 
 export interface SentItem {
@@ -32,6 +35,11 @@ export interface SentItem {
   secret: string
   title: string
   sentAt: string
+  /** Only there when it was a code change. */
+  code?: {
+    /** What goes in front of the link in a pull request. Empty when there is nothing to add to it. */
+    paste: string
+  }
 }
 
 function load<T>(name: string): T | null {
@@ -55,11 +63,12 @@ export const saveDraft = (draft: Draft | null) => save('dyri.draft', draft)
 export const loadSent = () => load<SentItem[]>('dyri.sent') ?? []
 export const saveSent = (list: SentItem[]) => save('dyri.sent', list)
 
-export function newDraft({ title, sections }: SplitDocument, sample: boolean): Draft {
+export function newDraft({ title, sections }: SplitDocument, sample: boolean, code?: CodeExtra): Draft {
   return {
     title, sections, sample,
     key: newKey(), secret: newSecret(), id: null, notedAt: 0,
     spent: sections.map(() => 0), open: 0, cut: false, timed: true, note: '',
+    ...(code && { code }),
   }
 }
 
@@ -73,9 +82,25 @@ export const secondsOf = (draft: Draft) =>
 export const keptOf = (draft: Draft) =>
   draft.cut ? cutFor(wordsOf(draft), secondsOf(draft)).kept : draft.sections.map((_, i) => i)
 
+/**
+ * The names of the files that were never opened, for the sender's note. None when the
+ * time is left out: the reader's page works them out from the time, so nobody can make them up.
+ */
+export function neverOpened(draft: Draft): string[] {
+  if (!draft.timed) return []
+  const seconds = secondsOf(draft)
+  return draft.sections.flatMap(({ heading }, i) => (seconds[i] ? [] : [heading]))
+}
+
+/** The names, as short as they can be. */
+export function shortNames(names: string[], { sections, code }: Pick<Draft, 'sections' | 'code'>): string[] {
+  const all = [...sections.map(({ heading }) => heading), ...(code?.aside ?? []).map(({ path }) => path)]
+  return names.map((name) => shortName(name, all))
+}
+
 /** Tells our server that reading has started. Safe to call again if it failed. */
 export async function noteStart(draft: Draft): Promise<Pick<Draft, 'id' | 'notedAt'>> {
-  const id = await startReading(draft.secret, await fingerprints(draft.key, draft.sections))
+  const id = await startReading(draft.secret, await fingerprints(draft.key, draft.sections, draft.code?.aside))
   return { id, notedAt: Date.now() }
 }
 
@@ -93,12 +118,16 @@ export function secondsUnconfirmed(draft: Draft, now = Date.now()): number {
 const wait = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000))
 
 export async function send(draft: Draft): Promise<SentItem> {
-  const { id, key, secret, title } = draft
+  const { id, key, secret, title, code } = draft
   if (!id) throw new ServerTrouble('unreachable', 'the start was never noted')
   const kept = keptOf(draft)
   const seconds = secondsOf(draft)
+  const note = draft.note.trim()
+  const names = code?.tell ? shortNames(neverOpened(draft), draft) : []
   const body = await lock(key, id, {
-    title, note: draft.note.trim(), sample: draft.sample, sections: kept.map((i) => draft.sections[i]!),
+    title, note, sample: draft.sample, sections: kept.map((i) => draft.sections[i]!),
+    // Without the time there is no note about files either, and then we don't even say that there was going to be one.
+    ...(code && { code: { ...code, tell: names.length > 0 } }),
   })
   if (draft.timed) await wait(secondsUnconfirmed(draft))
   try {
@@ -112,7 +141,10 @@ export async function send(draft: Draft): Promise<SentItem> {
     if (!there) throw error
     await unlock(key, id, there.body)
   }
-  return { id, key, secret, title, sentAt: new Date().toISOString() }
+  return {
+    id, key, secret, title, sentAt: new Date().toISOString(),
+    ...(code && { code: { paste: names.length || note ? pasteFor(names, note, draft.timed) : '' } }),
+  }
 }
 
 export const linkFor = ({ id, key }: Pick<SentItem, 'id' | 'key'>) => `${location.origin}/r#${linkPart(id, key)}`

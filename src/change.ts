@@ -90,7 +90,7 @@ export type Trouble =
 
 /** Git puts a name with unusual letters in quotes, and writes each byte of them as \ and three digits. */
 function unquote(name: string): string {
-  if (!/^".*"$/.test(name)) return name
+  if (!/^"[^]*"$/.test(name)) return name
   const known: Record<string, number> = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 }
   const bytes = [...name.slice(1, -1).matchAll(/\\([0-7]{3})|\\(.)|([^\\]+)/g)].flatMap(([, digits, letter, plain]) =>
     digits ? [parseInt(digits, 8)] : letter ? [known[letter] ?? letter.charCodeAt(0)] : [...new TextEncoder().encode(plain)],
@@ -132,7 +132,7 @@ export function shortName(path: string, all: string[]): string {
 
 // One file -------------------------------------------------------------------------
 
-const PIECE = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)$/
+const PIECE = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?([^]*)$/
 const FACT = /^(?:(?:old|new) mode|(?:new|deleted) file mode|(?:rename|copy) (?:from|to)|(?:dis)?similarity index|index|Binary files|Files|GIT binary patch|={9,})(?: |$)/
 const SIGNS: Record<string, Run['kind']> = { '+': 'added', '-': 'removed', ' ': 'same', '\\': 'remark' }
 

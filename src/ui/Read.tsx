@@ -1,10 +1,12 @@
-/** Step 2: read. One section is open at a time, and only the open one gets time. */
+/** Step 2: read. One section or file is open at a time, and only the open one gets time. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { ReadingClock, type ClockState } from '../clock.ts'
+import { patchOf } from '../change.ts'
+import { ReadingClock, stillLimit, stillLimitForCode, type ClockState } from '../clock.ts'
 import { wordsOf, type Draft } from '../draft.ts'
-import { sideFor, sum, together } from '../message.ts'
-import { inkFor, sayEstimate, sayTime } from '../reading.ts'
-import { bringUp, Sections, Top, useArrive } from './parts.tsx'
+import { sayCode, sum, together } from '../message.ts'
+import { sayEstimate, sayTime } from '../reading.ts'
+import { AsideList, FileName } from './Code.tsx'
+import { bringUp, rowsFor, Sections, sizesOf, Top, useArrive } from './parts.tsx'
 
 interface ReadProps {
   draft: Draft
@@ -24,9 +26,12 @@ const STOPPED: Record<Exclude<ClockState, 'running'>, string> = {
 
 export function Read({ draft, onKeep, onDone }: ReadProps) {
   const heading = useArrive(`Reading: ${draft.title}`)
-  const words = useMemo(() => wordsOf(draft), [draft.sections])
+  const { sections, code } = draft
+  const isCode = code !== undefined
+  const words = useMemo(() => wordsOf(draft), [sections])
+  const sizes = useMemo(() => sizesOf(sections, isCode), [sections])
   const clockRef = useRef<ReadingClock | null>(null)
-  const clock = (clockRef.current ??= new ReadingClock(words, draft.spent))
+  const clock = (clockRef.current ??= new ReadingClock(words, draft.spent, isCode ? stillLimitForCode : stillLimit))
   const [open, setOpen] = useState(draft.open)
   const [seconds, setSeconds] = useState(() => clock.seconds())
   const [state, setState] = useState<ClockState>(draft.open === null ? 'closed' : 'running')
@@ -94,37 +99,38 @@ export function Read({ draft, onKeep, onDone }: ReadProps) {
   }
 
   const total = sum(seconds)
-  const last = draft.sections.length - 1
+  const last = sections.length - 1
+  const nameOf = (i: number) => (isCode ? <FileName path={sections[i]!.heading} /> : sections[i]!.heading)
 
   return (
     <>
       <Top />
-      <main class="page reading">
+      <main class={`page reading${isCode ? ' files' : ''}`}>
         <article class="sheet">
           <h1 class="title" ref={heading} tabIndex={-1}>{draft.title}</h1>
           <div class="rail">
             <div class="slip live">
               <div>
                 <p class="big" role="timer"><span class="if-room">You’ve spent </span>{together(sayTime(total))}<span class="if-room"> on&nbsp;this.</span></p>
-                <p class="small"><span class="if-room">It will take them </span><span class="if-tight">of </span>{together(sayEstimate(sum(words)))}</p>
+                <p class="small">
+                  {isCode
+                    ? <>{sayCode(sizes)}<span class="if-room">.</span></>
+                    : <><span class="if-room">It will take them </span><span class="if-tight">of </span>{together(sayEstimate(sum(words)))}</>}
+                </p>
               </div>
               <button type="button" class="button" onClick={finish}>See my result</button>
-              <p class="stopped" role="status">{state === 'running' ? '' : STOPPED[state]}</p>
+              <p class="stopped" role="status">{state === 'running' ? '' : isCode ? STOPPED[state].replace('section', 'file') : STOPPED[state]}</p>
             </div>
           </div>
           <Sections
-            rows={draft.sections.map((section, i) => ({
-              ...section,
-              ink: i === open ? 'plain' : inkFor(seconds[i]!, words[i]!),
-              side: sideFor(seconds[i]!, words[i]!, true),
-              ticking: i === open,
-            }))}
+            rows={rowsFor({ sections, sizes, seconds, isCode, yet: true }).map((row, i) => (i === open ? { ...row, ink: 'plain', ticking: true } : row))}
             isOpen={(i) => i === open}
             onToggle={toggle}
             after={(i) => i < last
-              ? <button type="button" class="next" onClick={() => openSection(i + 1, true)}>Next: {draft.sections[i + 1]!.heading}</button>
+              ? <button type="button" class="next" onClick={() => openSection(i + 1, true)}>Next: {nameOf(i + 1)}</button>
               : <button type="button" class="next" onClick={finish}>That was the last one. See my result</button>}
           />
+          {code && <AsideList aside={code.aside} counted={sections.map(patchOf)} />}
         </article>
       </main>
     </>

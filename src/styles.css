@@ -97,7 +97,7 @@ h1:focus-visible { outline: none; }
 .line {
   position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 14px;
   width: 100%; min-height: 44px; padding: 9px 0; border: 0; background: none; text-align: left;
-  font-size: 17px; line-height: 26px; scroll-margin-top: 72px;
+  font-size: 17px; line-height: 26px;
 }
 button.line { padding-left: 17px; cursor: pointer; }
 button.line::before {
@@ -112,7 +112,7 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 .never .line, .brief .line { color: var(--faded); }
 .never .heading, .brief .heading { font-weight: 400; }
 
-.sections > li { display: grid; grid-template-rows: 1fr; }
+.sections > li { display: grid; grid-template-rows: 1fr; scroll-margin-top: 72px; }
 .sections > li > h2 { min-height: 0; overflow: hidden; margin: 0 -6px; padding: 0 6px; }
 .sections > li.leaving { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.45s ease-in 0.1s, opacity 0.3s ease-out; }
 .sections:has(button) > li { display: block; }
@@ -138,6 +138,55 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 }
 .next:hover { background: #f1f4f5; }
 
+/* A code change --------------------------------------------------------------- */
+
+/* A name can be long, so on a phone the numbers go below it. */
+.files .line { flex-wrap: wrap; gap: 0 14px; }
+.files .heading { flex: 1 1 100%; }
+.folder { color: var(--soft); font-weight: 400; }
+.never .folder { color: inherit; }
+.size { flex: none; color: var(--soft); font-size: 15px; font-variant-numeric: tabular-nums; }
+.never .size { color: inherit; }
+.files .side { max-width: none; margin-left: auto; }
+.opened .side { background: var(--slip); font-weight: 600; padding: 0 5px; margin-right: -5px; }
+
+/* Lines never run off the screen. They go on below, and nothing in them is changed. */
+.code {
+  margin: 0 calc(var(--side) * -1); font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; tab-size: 2;
+  --added: #e2f5e6; --removed: #fde8e5;
+}
+.code > div > div {
+  position: relative; padding: 0 12px 0 var(--side); white-space: break-spaces; overflow-wrap: anywhere;
+}
+.code > div > div::before { position: absolute; left: 6px; }
+.code .unseen { -webkit-user-select: none; user-select: none; } /* so copying gives the code and nothing else */
+.code .same { color: var(--soft); }
+.code .added { background: var(--added); }
+.code .removed { background: var(--removed); }
+.code .added > div::before { content: '+'; color: #176130; }
+.code .removed > div::before { content: '−'; color: #a02a20; }
+.code .added .spaces { background: #a5d9b0; }
+.code .removed .spaces { background: #f3b5ae; }
+.code > p { padding: 7px 12px 7px var(--side); background: #f1f4f5; color: var(--soft); font: 500 15px/1.4 'Schibsted Grotesk Variable', system-ui, sans-serif; }
+.code > p code { margin-left: 12px; font: 400 13px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+mark { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; font-size: 0.88em; }
+
+.files-note { margin: 0 0 16px; padding: 14px 16px 13px; background: #f1f4f5; }
+.files-note p { font-size: 19px; line-height: 1.4; font-weight: 500; }
+.files-note ul { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 4px 0 0; padding: 0; list-style: none; }
+.files-note li { padding: 4px 0; }
+.files-note figcaption { margin-top: 5px; color: var(--soft); font-size: 15px; }
+.file {
+  padding: 0; border: 0; background: none; font-weight: 650; text-align: left; overflow-wrap: anywhere; cursor: pointer;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em;
+}
+.file:hover { text-decoration-thickness: 2px; }
+
+.not-counted { margin-top: 10px; }
+.not-counted summary { padding: 10px 0; font-weight: 600; cursor: pointer; }
+.not-counted ul { margin: 6px 0; padding: 0; list-style: none; }
+.not-counted li { padding: 5px 0; }
+
 /* Deciding and sending ------------------------------------------------------- */
 
 .next-step { display: flow-root; margin-bottom: 14px; }
@@ -155,9 +204,11 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 .problem { margin: 0 0 12px; font-weight: 600; }
 
 .note { margin: 0 0 16px; }
-.note blockquote { font-size: 19px; line-height: 1.35; font-weight: 500; }
-.note blockquote::before { content: '“'; }
-.note blockquote::after { content: '”'; }
+.told { margin: 0 0 10px; }
+.told .help { margin-top: 4px; }
+.note blockquote, .told blockquote { font-size: 19px; line-height: 1.35; font-weight: 500; }
+.note blockquote::before, .told blockquote::before { content: '“'; }
+.note blockquote::after, .told blockquote::after { content: '”'; }
 .note figcaption { margin-top: 4px; color: var(--soft); font-size: 15px; }
 
 /* What it can't tell you, and the link --------------------------------------- */
@@ -182,6 +233,7 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 .offer { padding: 20px var(--side) 30px; }
 .offer h1 { font-size: 40px; line-height: 1.04; font-weight: 650; letter-spacing: -0.035em; text-wrap: balance; }
 .offer p { margin: 16px 0 22px; font-size: 18px; line-height: 1.45; max-width: 34em; }
+.offer .second { margin: 14px 0 0; font-size: 16px; }
 .peek { display: block; position: relative; height: 372px; margin: 0 var(--side); overflow: hidden; text-decoration: none; }
 .peek .sheet { min-height: 100%; }
 .peek .big { font-size: min(36px, 8.4vw); }
@@ -192,6 +244,9 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
   display: block; width: 100%; height: 230px; margin-top: 14px; padding: 12px 14px; resize: vertical;
   border: 1.5px solid #7b838a; border-radius: 4px; background: var(--paper); line-height: 1.5;
 }
+.paste .is-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 16px; } /* iPhones zoom in on anything smaller */
+.paste code { font: 0.92em ui-monospace, Menlo, Consolas, monospace; background: #f1f4f5; padding: 1px 5px; border-radius: 3px; }
+.paste > .help { margin-top: 8px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 14px; }
 .actions > p { flex: 1 1 100%; }
 .actions > p:empty { display: none; }
@@ -207,6 +262,15 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 @media (min-width: 720px) {
   :root { --side: 36px; }
   .page, .home { padding-top: 8px; }
+  .page.files { max-width: 960px; }
+  .files .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .files .line:has(.side) { grid-template-columns: minmax(0, 1fr) auto 12.5em; }
+  .files .side { justify-self: end; }
+  /* In a long file you always see which one it is. While reading, the slip is up there until the screen is wide. */
+  .files:not(.reading) .open > h2 { position: sticky; top: 0; z-index: 1; background: var(--paper); }
+  .code, .paste .is-code { font-size: 14px; }
+  .code { tab-size: 4; }
+  .code > div > div::before { left: 16px; }
   .offer { padding-top: 40px; }
   .offer h1 { font-size: 56px; }
 }
@@ -228,15 +292,25 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
   .live .stopped { margin-top: 12px; }
   .if-room { display: inline; }
   .if-tight { display: none; }
-  .line { scroll-margin-top: 20px; }
+  .sections > li { scroll-margin-top: 20px; }
   .inside { padding-left: 17px; }
   .about { width: 660px; padding: 40px 0 0 36px; }
   .page.narrow .sheet { min-height: 0; margin: 0 auto; padding: 40px 48px 44px; }
+  /* Code needs a wider sheet than a text does. */
+  .top:has(+ .files) { max-width: 1312px; }
+  .page.files { max-width: 1240px; }
+  .files .sheet { width: calc(100% - 372px); }
+  .files.reading .open > h2 { position: sticky; top: 0; z-index: 1; background: var(--paper); }
+  .files .inside { padding-left: 0; }
+  .code { margin: 0; }
+  .code > div > div, .code > p { padding-left: 28px; }
+  .code > div > div::before { left: 10px; }
 
   .home { max-width: 1104px; padding-left: 36px; padding-right: 36px; display: grid; grid-template-columns: 1fr 440px; column-gap: 72px; }
   .offer { padding: 24px 0 56px; align-self: center; }
   .offer h1 { font-size: 64px; }
   .offer p { font-size: 20px; margin: 22px 0 28px; }
+  .offer .second { margin: 18px 0 0; font-size: 17px; }
   .peek { height: 520px; margin: 0 44px 0 -44px; }
   .peek .big { font-size: 38px; }
   .peek .sheet { padding: 26px 30px; }

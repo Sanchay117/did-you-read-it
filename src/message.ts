@@ -164,14 +164,26 @@ export function sayAside(aside: Aside[]): string {
   )
 }
 
+/** The whole change with nothing left out, to compare with what git or a pull request says. */
+export function sayAll(files: { added: number; removed: number }[]): string {
+  const [added, removed] = [sum(files.map((file) => file.added)), sum(files.map((file) => file.removed))]
+  return together(`The whole change is ${count(files.length, 'file')}: ${count(added, 'line')} added and ${removed.toLocaleString('en')} removed.`)
+}
+
 /**
- * The sender's note about files they never opened. It stands for a list of names, which
- * goes inside the sentence, or below it when there are more than three.
+ * The sender's note about files they never opened. The names go inside the sentence,
+ * or below it when there are more than three.
  */
 export function noteFor(files: number): { before: string; after: string; below: boolean } {
   if (files === 1) return { before: 'I never opened ', after: '. Please look closely at it.', below: false }
   if (files <= 3) return { before: 'I never opened ', after: '. Please look closely at these.', below: false }
   return { before: together(`I never opened these ${files} files. Please look closely at them:`), after: '', below: true }
+}
+
+/** The note in one line, for the sender. More than three names would be too long here. */
+export function sayNote(names: string[]): string {
+  const { before, after, below } = noteFor(names.length)
+  return below ? before.replace(/:$/, '.') : before + listed(names) + after
 }
 
 /** The note and the sender's own line, to paste in a pull request. The link comes right behind it. */

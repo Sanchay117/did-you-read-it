@@ -1,9 +1,13 @@
-/** Step 3: see your own result first, and cut what you didn't read. */
+/** Step 3: see your own result first. Then cut what you didn't read, or say which files you didn't open. */
 import { useEffect, useState } from 'preact/hooks'
 import { ServerTrouble } from '../api.ts'
-import { keptOf, secondsOf, secondsUnconfirmed, send, wordsOf, type Draft, type SentItem } from '../draft.ts'
-import { cutFor, inksOf, sideFor, slipFor } from '../message.ts'
-import { Sections, Slip, Top, useArrive } from './parts.tsx'
+import { patchOf } from '../change.ts'
+import {
+  keptOf, neverOpened, secondsOf, secondsUnconfirmed, send, shortNames, type Draft, type SentItem,
+} from '../draft.ts'
+import { codeSlipFor, cutFor, sayNote, slipFor } from '../message.ts'
+import { AsideList } from './Code.tsx'
+import { rowsFor, Sections, sizesOf, Slip, Top, useArrive } from './parts.tsx'
 
 interface ResultProps {
   draft: Draft
@@ -29,12 +33,14 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent }: ResultProps) {
   const heading = useArrive(`Your result: ${draft.title}`)
-  const words = wordsOf(draft)
+  const { sections, code } = draft
+  const isCode = code !== undefined
+  const sizes = sizesOf(sections, isCode)
   const seconds = secondsOf(draft)
-  const plan = cutFor(words, seconds)
-  const inks = inksOf(words, seconds)
+  const plan = cutFor(sizes, seconds)
+  const never = isCode ? shortNames(neverOpened(draft), draft) : []
 
-  const [deciding, setDeciding] = useState(plan.cut > 0 && !draft.cut)
+  const [deciding, setDeciding] = useState(isCode ? never.length > 0 && !code.tell : plan.cut > 0 && !draft.cut)
   const [leaving, setLeaving] = useState(false)
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState('')
@@ -45,11 +51,12 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
   }, [])
 
   const kept = keptOf(draft)
-  const shown = leaving || !draft.cut ? draft.sections.map((_, i) => i) : kept
-  const slip = slipFor(
-    { words: kept.map((i) => words[i]!), seconds: draft.timed ? kept.map((i) => seconds[i]!) : null, cut: draft.cut ? plan.cut : 0 },
-    'You',
-  )
+  const shown = leaving || !draft.cut ? sections.map((_, i) => i) : kept
+  const shownSeconds = draft.timed ? kept.map((i) => seconds[i]!) : null
+  const slip = isCode
+    ? codeSlipFor({ lines: sizes, seconds: shownSeconds, aside: code.aside.length, cut: 0 }, 'You')
+    : slipFor({ words: kept.map((i) => sizes[i]!), seconds: shownSeconds, cut: draft.cut ? plan.cut : 0 }, 'You')
+  const rows = rowsFor({ sections, sizes, seconds: draft.timed ? seconds : null, isCode })
 
   const cut = () => {
     onChange({ cut: true })
@@ -60,6 +67,11 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
   const putBack = () => {
     onChange({ cut: false })
     setDeciding(true)
+  }
+  /** Code can't be cut just because nobody read it. So the sender can say it instead. */
+  const tell = (yes: boolean) => {
+    if (code) onChange({ code: { ...code, tell: yes } })
+    setDeciding(!yes)
   }
   const getLink = async () => {
     setSending(true)
@@ -75,19 +87,26 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
   return (
     <>
       <Top><p>Only you can see this until you send it.</p></Top>
-      <main class="page">
+      <main class={`page${isCode ? ' files' : ''}`}>
         <article class="sheet">
           <h1 class="title" ref={heading} tabIndex={-1}>{draft.title}</h1>
           <div class="rail"><div class="pinned">
             <Slip text={slip} />
-            {deciding ? (
+            {deciding && isCode ? (
+              <div class="next-step">
+                <button type="button" class="button wide-button" onClick={() => tell(true)}>Tell them what I didn’t open</button>
+                <p>Puts a note at the top of their page.</p>
+                <button type="button" class="quiet" onClick={onBack}>Keep reading</button>
+                <button type="button" class="quiet" onClick={() => setDeciding(false)}>Send without a note</button>
+              </div>
+            ) : deciding ? (
               <div class="next-step">
                 {plan.kept.length > 0 ? (
                   <>
                     <button type="button" class="button wide-button" onClick={cut}>Cut what I didn’t read</button>
-                    <p>Leaves {plan.kept.length} of {words.length} sections. {plan.saves}</p>
+                    <p>Leaves {plan.kept.length} of {sizes.length} sections. {plan.saves}</p>
                     <button type="button" class="quiet" onClick={onBack}>Keep reading</button>
-                    <button type="button" class="quiet" onClick={() => setDeciding(false)}>Send all {words.length}</button>
+                    <button type="button" class="quiet" onClick={() => setDeciding(false)}>Send all {sizes.length}</button>
                   </>
                 ) : (
                   <>
@@ -104,6 +123,13 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
                     <strong>{plan.saves}</strong> <button type="button" class="quiet" onClick={putBack}>Put them back</button>
                   </p>
                 )}
+                {code?.tell && never.length > 0 && (
+                  <div class="told" role="status">
+                    <blockquote>{sayNote(never)}</blockquote>
+                    <p class="help">This will be at the top of their page{never.length > 3 && ', with the names of the files'}.</p>
+                    <button type="button" class="quiet" onClick={() => tell(false)}>Take it out</button>
+                  </div>
+                )}
                 <label class="field">
                   <span>Add one line in your own words</span>
                   <input
@@ -113,7 +139,7 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
                     onInput={(event) => onChange({ note: event.currentTarget.value })}
                     aria-describedby="note-help"
                   />
-                  <span class="help" id="note-help">You can skip this. They’ll see it as your words, for example “I wrote this by hand.”</span>
+                  <span class="help" id="note-help">You can skip this. They’ll see it as your words, for example “{isCode ? 'I read this in my editor.' : 'I wrote this by hand.'}”</span>
                 </label>
                 {unconfirmed ? (
                   <p class="help">
@@ -124,14 +150,18 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
                     <input type="checkbox" checked={!draft.timed} onChange={(event) => onChange({ timed: !event.currentTarget.checked })} />
                     <span>
                       Leave the time out
-                      <span class="help">For when we can’t time you fairly: you read it on paper, or had it read out loud.</span>
+                      <span class="help">
+                        {isCode
+                          ? 'For when we can’t time you fairly: you read it in your own editor, or on paper. We leave out which files you opened, too.'
+                          : 'For when we can’t time you fairly: you read it on paper, or had it read out loud.'}
+                      </span>
                     </span>
                   </label>
                 )}
                 {problem && <p class="problem" role="alert">{problem}</p>}
                 {draft.id ? (
                   <button type="button" class="button wide-button" aria-disabled={sending} onClick={() => !sending && getLink()}>
-                    {sending ? 'Locking your document…' : 'Get the link'}
+                    {sending ? `Locking your ${isCode ? 'code' : 'document'}…` : 'Get the link'}
                   </button>
                 ) : (
                   <>
@@ -147,14 +177,8 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
               </div>
             )}
           </div></div>
-          <Sections
-            rows={shown.map((i) => ({
-              ...draft.sections[i]!,
-              ink: draft.timed ? inks[i]! : 'plain',
-              side: draft.timed ? sideFor(seconds[i]!, words[i]!) : '',
-              leaving: leaving && !kept.includes(i),
-            }))}
-          />
+          <Sections rows={shown.map((i) => ({ ...rows[i]!, leaving: leaving && !kept.includes(i) }))} />
+          {code && <AsideList aside={code.aside} counted={sections.map(patchOf)} />}
         </article>
       </main>
     </>

@@ -29,7 +29,7 @@ async function open(): Promise<State> {
   if (!row) return { is: 'gone' }
   try {
     const sealed = await unlock(link.key, link.id, row.body)
-    const prints = await fingerprints(link.key, sealed.sections)
+    const prints = await fingerprints(link.key, sealed.sections, sealed.code?.aside)
     const sameText = prints.length === row.kept.length && prints.every((print, i) => print === row.prints[row.kept[i]!])
     return {
       is: 'open',
@@ -46,10 +46,15 @@ async function open(): Promise<State> {
 }
 
 const PROBLEM = {
-  incomplete: ['Part of this link is missing.', 'The end of the link holds the key to the document. Ask for it again, and copy all of it.'],
+  incomplete: ['Part of this link is missing.', 'The end of the link holds the key to what is behind it. Ask for it again, and copy all of it.'],
   gone: ['There is nothing behind this link.', 'The sender may have deleted it.'],
-  unreachable: ['We couldn’t reach our server.', 'The document is still there. Try again in a moment.'],
+  unreachable: ['We couldn’t reach our server.', 'What they sent is still there. Try again in a moment.'],
 } as const
+
+function labelFor({ sameText, sample, code }: Opened): string | undefined {
+  if (!sameText) return `This ${code ? 'code' : 'text'} is not the one they opened at the start, so we don’t show a time.`
+  if (sample) return code ? 'This is our sample, a real change to this app.' : 'This is our sample document, not a real plan.'
+}
 
 function Reader() {
   const [state, setState] = useState<State>({ is: 'opening' })
@@ -79,12 +84,9 @@ function Reader() {
         seconds={opened.seconds}
         cut={opened.cut}
         note={opened.note}
+        code={opened.code}
         times={opened.times}
-        label={
-          !opened.sameText ? 'This text is not the one they opened at the start, so we don’t show a time.'
-          : opened.sample ? 'This is our sample document, not a real plan.'
-          : undefined
-        }
+        label={labelFor(opened)}
       />
     )
   }
@@ -92,7 +94,7 @@ function Reader() {
     return (
       <>
         <Top />
-        <main class="page narrow"><p class="waiting-line" role="status">{slow ? 'Waking up our server. This can take a few seconds.' : 'Opening the document…'}</p></main>
+        <main class="page narrow"><p class="waiting-line" role="status">{slow ? 'Waking up our server. This can take a few seconds.' : 'Opening the link…'}</p></main>
       </>
     )
   }

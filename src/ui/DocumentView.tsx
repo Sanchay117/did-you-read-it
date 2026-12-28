@@ -1,10 +1,12 @@
-/** What the person who opens the link sees. The example shows exactly the same screen. */
+/** What the person who opens the link sees. The examples show exactly the same screen. */
 import type { ComponentChildren } from 'preact'
-import { useState } from 'preact/hooks'
-import { inksOf, sideFor, slipFor } from '../message.ts'
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { patchOf, type CodeExtra } from '../change.ts'
+import { codeSlipFor, slipFor } from '../message.ts'
 import { AVERAGE_SPEED, SCANNING_SPEED, STUDY } from '../reading.ts'
-import { wordsIn, type Section } from '../split.ts'
-import { Sections, Slip, Top } from './parts.tsx'
+import type { Section } from '../split.ts'
+import { AsideList, FilesNote } from './Code.tsx'
+import { bringUp, rowsFor, Sections, sizesOf, Slip, Top } from './parts.tsx'
 
 interface DocumentViewProps {
   title: string
@@ -12,7 +14,9 @@ interface DocumentViewProps {
   seconds: number[] | null
   cut: number
   note?: string
-  /** When our server noted the start and the sending. The example has neither. */
+  /** Only there when it is a code change. */
+  code?: CodeExtra
+  /** When our server noted the start and the sending. The examples have neither. */
   times?: { opened: string; sent: string }
   /** A line above the sheet, for example that this is a sample. */
   label?: string
@@ -20,22 +24,42 @@ interface DocumentViewProps {
 }
 
 const clock = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const sayWhen = ({ opened, sent }: { opened: string; sent: string }, what: string) =>
+  `Our server noted when they opened the ${what} (${clock.format(new Date(opened))}) and when they sent it (${clock.format(new Date(sent))}). The time can’t be longer than that.`
 
-export function DocumentView({ title, sections, seconds, cut, note, times, label, children }: DocumentViewProps) {
+const Study = () => <a href={STUDY} target="_blank" rel="noreferrer">a 2019 study of reading speed</a>
+
+export function DocumentView({ title, sections, seconds, cut, note, code, times, label, children }: DocumentViewProps) {
+  const isCode = code !== undefined
   const [open, setOpen] = useState<boolean[]>(() => sections.map(() => false))
-  const words = sections.map(wordsIn)
-  const inks = seconds && inksOf(words, seconds)
+  const sizes = useMemo(() => sizesOf(sections, isCode), [sections])
   const allOpen = open.every(Boolean)
+  const slip = isCode
+    ? codeSlipFor({ lines: sizes, seconds, aside: code.aside.length, cut }, 'They')
+    : slipFor({ words: sizes, seconds, cut }, 'They')
+
+  const paths = sections.map(({ heading }) => heading)
+  const never = code?.tell && seconds ? paths.filter((_, i) => !seconds[i]) : []
+  const jump = useRef<number | null>(null)
+  const goTo = (path: string) => {
+    const to = paths.indexOf(path)
+    jump.current = to
+    setOpen(open.map((value, i) => value || i === to))
+  }
+  useLayoutEffect(() => {
+    if (jump.current !== null) bringUp(jump.current, true)
+    jump.current = null
+  }, [open])
 
   return (
     <>
       <Top>{label && <p>{label}</p>}</Top>
-      <main class="page">
+      <main class={`page${isCode ? ' files' : ''}`}>
         <article class="sheet">
           <h1 class="title">{title}</h1>
           <div class="rail">
             <div class="pinned">
-              <Slip text={slipFor({ words, seconds, cut }, 'They')} />
+              <Slip text={slip} />
               {note && (
                 <figure class="note">
                   <blockquote>{note}</blockquote>
@@ -45,31 +69,31 @@ export function DocumentView({ title, sections, seconds, cut, note, times, label
               {children}
             </div>
           </div>
+          {code && never.length > 0 && (
+            <FilesNote all={[...paths, ...code.aside.map(({ path }) => path)]} never={never} onJump={goTo} />
+          )}
           <Sections
-            rows={sections.map((section, i) => ({
-              ...section, ink: inks ? inks[i]! : 'plain', side: seconds ? sideFor(seconds[i]!, words[i]!) : '',
-            }))}
+            rows={rowsFor({ sections, sizes, seconds, isCode })}
             isOpen={(i) => open[i]!}
             onToggle={(i) => setOpen(open.map((value, at) => (at === i ? !value : value)))}
           />
           <button type="button" class="quiet" onClick={() => setOpen(open.map(() => !allOpen))}>
-            {allOpen ? 'Close all sections' : 'Open all sections'}
+            {allOpen ? 'Close' : 'Open'} all {isCode ? 'files' : 'sections'}
           </button>
+          {code && <AsideList aside={code.aside} counted={sections.map(patchOf)} />}
         </article>
 
         <section class="about" aria-labelledby="about-title">
           <h2 id="about-title">What this can and can’t tell you</h2>
-          {seconds ? (
+          {isCode ? <AboutCode timed={seconds !== null} times={times} /> : seconds ? (
             <ul class="facts">
               <li>Time on a page doesn’t prove that anyone understood it. We only know which sections were open on their screen, and for how long.</li>
               <li>The clock ran only while a section was open in front of them. It stopped when they left the tab, or when nothing moved for a while.</li>
-              {times && (
-                <li>Our server noted when they opened the document ({clock.format(new Date(times.opened))}) and when they sent it ({clock.format(new Date(times.sent))}). The time can’t be longer than that.</li>
-              )}
+              {times && <li>{sayWhen(times, 'document')}</li>}
               <li>
                 Fast readers aren’t marked down. A section counts as open long enough at anything slower than {SCANNING_SPEED} words
                 a minute, the speed of scanning a page for one word. Your own time uses the average, {AVERAGE_SPEED} words a minute.
-                Both come from <a href={STUDY} target="_blank" rel="noreferrer">a 2019 study of reading speed</a>.
+                Both come from <Study />.
               </li>
               <li>After sending, nobody can change the result, and that includes the sender.</li>
               <li>Nobody is timing you.</li>
@@ -77,12 +101,32 @@ export function DocumentView({ title, sections, seconds, cut, note, times, label
           ) : (
             <ul class="facts">
               <li>Any sender can leave the time out. Some people can’t be timed fairly, for example when they read on paper or listen to the text. No time doesn’t mean no reading.</li>
-              <li>Your own time is for an average reader, {AVERAGE_SPEED} words a minute, from <a href={STUDY} target="_blank" rel="noreferrer">a 2019 study of reading speed</a>.</li>
+              <li>Your own time is for an average reader, {AVERAGE_SPEED} words a minute, from <Study />.</li>
               <li>Nobody is timing you.</li>
             </ul>
           )}
         </section>
       </main>
     </>
+  )
+}
+
+function AboutCode({ timed, times }: { timed: boolean; times: DocumentViewProps['times'] }) {
+  return (
+    <ul class="facts">
+      {timed ? (
+        <>
+          <li>Most people read code in their own editor, and we can’t see that. We only know which files were open here, and for how long.</li>
+          <li>Time on a file doesn’t prove that anyone understood it. And we don’t say how long it should take: reading speeds come from studies of ordinary text, not of code.</li>
+          <li>The clock ran only while a file was open in front of them. It stopped when they left the tab, or when nothing moved for at least 5 minutes. That is longer than for a document, because people stare at code.</li>
+          {times && <li>{sayWhen(times, 'code')}</li>}
+        </>
+      ) : (
+        <li>Any sender can leave the time out, for example when they read the code in their own editor. No time doesn’t mean no reading.</li>
+      )}
+      <li>Lines changed are the lines added plus the lines removed. We only know the files they pasted, so compare the number of files with the pull request.</li>
+      <li>After sending, nobody can change the result, and that includes the sender.</li>
+      <li>Nobody is timing you.</li>
+    </ul>
   )
 }

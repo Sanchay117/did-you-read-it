@@ -1,0 +1,1861 @@
+commit fb41e0c5e61eef4db1916e943f55c20a7f674064
+
+    Add the screens: paste, read, your own result, send, and the 38-second example
+
+
+diff --git a/example.html b/example.html
+index 3cc7443..8be4734 100644
+--- a/example.html
++++ b/example.html
+@@ -1,2 +1,20 @@
+ <!doctype html>
+-<html lang="en"><head><meta charset="utf-8"><title>Did you read it?</title></head><body></body></html>
++<html lang="en">
++  <head>
++    <meta charset="utf-8">
++    <meta name="viewport" content="width=device-width, initial-scale=1">
++    <title>They spent 38 seconds on this | Did you read it?</title>
++    <meta name="description" content="They spent 38 seconds on this. It will take you about 22 minutes. An example with a made-up document.">
++    <meta name="robots" content="noindex, nofollow">
++    <meta name="referrer" content="no-referrer">
++    <meta name="theme-color" content="#dfe4e6">
++    <meta property="og:title" content="They spent 38 seconds on this. It will take you about 22 minutes.">
++    <meta property="og:description" content="An example with a made-up document, from Did you read it?">
++    <link rel="icon" href="/icon.svg" type="image/svg+xml">
++  </head>
++  <body>
++    <div id="app"></div>
++    <noscript>This page needs JavaScript to open the document.</noscript>
++    <script type="module" src="/src/pages/example.tsx"></script>
++  </body>
++</html>
+diff --git a/index.html b/index.html
+index 3cc7443..f8c4400 100644
+--- a/index.html
++++ b/index.html
+@@ -1,2 +1,20 @@
+ <!doctype html>
+-<html lang="en"><head><meta charset="utf-8"><title>Did you read it?</title></head><body></body></html>
++<html lang="en">
++  <head>
++    <meta charset="utf-8">
++    <meta name="viewport" content="width=device-width, initial-scale=1">
++    <title>Did you read it?</title>
++    <meta name="description" content="Send a document with the time you spent reading it. Whoever opens your link sees how long you really spent.">
++    <meta name="robots" content="noindex, nofollow">
++    <meta name="referrer" content="no-referrer">
++    <meta name="theme-color" content="#dfe4e6">
++    <meta property="og:title" content="Did you read it?">
++    <meta property="og:description" content="Send a document with the time you spent reading it.">
++    <link rel="icon" href="/icon.svg" type="image/svg+xml">
++  </head>
++  <body>
++    <div id="app"></div>
++    <noscript>This page needs JavaScript to count your reading time.</noscript>
++    <script type="module" src="/src/pages/home.tsx"></script>
++  </body>
++</html>
+diff --git a/package-lock.json b/package-lock.json
+index e4484a5..00305ba 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -10,6 +10,7 @@
+       "license": "MIT",
+       "dependencies": {
+         "@aws-amplifygen3/backend-client-js": "^1.0.0",
++        "@fontsource-variable/schibsted-grotesk": "6.0.1",
+         "preact": "^11.3.0"
+       },
+       "devDependencies": {
+@@ -645,6 +646,15 @@
+       "integrity": "sha512-Gs7n99b5tqUC6cQAPbV0uED3IraHB6xQbHLQ/C3l7ZFafHScOx9pQ+DYmP5blbLFShVWLqxNUlI9wi4xU/X+ow==",
+       "license": "MIT"
+     },
++    "node_modules/@fontsource-variable/schibsted-grotesk": {
++      "version": "6.0.1",
++      "resolved": "https://registry.npmjs.org/@fontsource-variable/schibsted-grotesk/-/schibsted-grotesk-6.0.1.tgz",
++      "integrity": "sha512-zFRV+tYg8CNX9I22UvAG/RGOj+oeobfH2DeyVcyoDWvsiXXjpPx/hs0glx5LDWc3kAB99RvncrB5gG2yJfv+pw==",
++      "license": "OFL-1.1",
++      "funding": {
++        "url": "https://github.com/sponsors/ayuhito"
++      }
++    },
+     "node_modules/@jridgewell/resolve-uri": {
+       "version": "3.1.3",
+       "resolved": "https://registry.npmjs.org/@jridgewell/resolve-uri/-/resolve-uri-3.1.3.tgz",
+diff --git a/package.json b/package.json
+index ba0df3a..117df63 100644
+--- a/package.json
++++ b/package.json
+@@ -9,15 +9,18 @@
+     "node": ">=22.12"
+   },
+   "scripts": {
++    "local": "aws amplifygen3 local run --region ap-south-1",
+     "dev": "vite",
+     "build": "tsc --noEmit && vite build",
+     "preview": "vite preview",
+     "check": "tsc --noEmit",
+-    "test": "vitest run tests/split.test.ts tests/clock.test.ts tests/seal.test.ts",
+-    "test:rules": "vitest run tests/rules.test.ts"
++    "test": "vitest run tests/split.test.ts tests/clock.test.ts tests/seal.test.ts tests/message.test.ts",
++    "test:rules": "vitest run tests/rules.test.ts",
++    "test:browser": "playwright test"
+   },
+   "dependencies": {
+     "@aws-amplifygen3/backend-client-js": "^1.0.0",
++    "@fontsource-variable/schibsted-grotesk": "6.0.1",
+     "preact": "^11.3.0"
+   },
+   "devDependencies": {
+diff --git a/public/icon.svg b/public/icon.svg
+new file mode 100644
+index 0000000..95767eb
+--- /dev/null
++++ b/public/icon.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="#fff" d="M4 1h24v30H4z"/><path fill="#ffdd4a" d="M1 5h30v13H1z"/><path fill="#15181c" d="M5 9h18v2.6H5zM5 13.4h11V16H5z"/><path fill="#a9b0b6" d="M8 21.5h16v2H8zM8 26h16v2H8z"/></svg>
+diff --git a/r.html b/r.html
+index 3cc7443..c17584f 100644
+--- a/r.html
++++ b/r.html
+@@ -1,2 +1,20 @@
+ <!doctype html>
+-<html lang="en"><head><meta charset="utf-8"><title>Did you read it?</title></head><body></body></html>
++<html lang="en">
++  <head>
++    <meta charset="utf-8">
++    <meta name="viewport" content="width=device-width, initial-scale=1">
++    <title>A document for you | Did you read it?</title>
++    <meta name="description" content="Open it to see how long the sender spent reading it.">
++    <meta name="robots" content="noindex, nofollow">
++    <meta name="referrer" content="no-referrer">
++    <meta name="theme-color" content="#dfe4e6">
++    <meta property="og:title" content="A document for you">
++    <meta property="og:description" content="Open it to see how long the sender spent reading it.">
++    <link rel="icon" href="/icon.svg" type="image/svg+xml">
++  </head>
++  <body>
++    <div id="app"></div>
++    <noscript>This page needs JavaScript to unlock the document in your browser.</noscript>
++    <script type="module" src="/src/pages/reader.tsx"></script>
++  </body>
++</html>
+diff --git a/src/example.ts b/src/example.ts
+new file mode 100644
+index 0000000..073a881
+--- /dev/null
++++ b/src/example.ts
+@@ -0,0 +1,29 @@
++/**
++ * The 38-second example. The document is our sample, and we made up the times.
++ * It is part of the page itself, so it opens even when the database is asleep.
++ */
++export const EXAMPLE_TITLE = 'Q1 customer onboarding plan'
++
++export const EXAMPLE_SECTIONS: { heading: string; seconds: number }[] = [
++  { heading: 'Executive summary', seconds: 21 },
++  { heading: 'Background and context', seconds: 0 },
++  { heading: 'Goals for the quarter', seconds: 0 },
++  { heading: 'Where customers get stuck', seconds: 0 },
++  { heading: 'The new onboarding steps', seconds: 0 },
++  { heading: 'Roles and responsibilities', seconds: 0 },
++  { heading: 'Timeline and milestones', seconds: 0 },
++  { heading: 'Budget', seconds: 8 },
++  { heading: 'Tools and integrations', seconds: 0 },
++  { heading: 'Training the support team', seconds: 0 },
++  { heading: 'Risks and how we handle them', seconds: 0 },
++  { heading: 'How we will measure success', seconds: 0 },
++  { heading: 'Communication plan', seconds: 0 },
++  { heading: 'Next steps', seconds: 9 },
++]
++
++export const EXAMPLE_SLIP = {
++  spent: 'They spent 38\u00a0seconds on\u00a0this.',
++  takes: 'It will take you about 22\u00a0minutes.',
++  opened: '11\u00a0of 14\u00a0sections were never opened.',
++  cut: '',
++}
+diff --git a/src/pages/example.tsx b/src/pages/example.tsx
+new file mode 100644
+index 0000000..99b150c
+--- /dev/null
++++ b/src/pages/example.tsx
+@@ -0,0 +1,25 @@
++/** The 38-second example. It needs no server, so it always opens. */
++import { render } from 'preact'
++import { EXAMPLE_SECTIONS } from '../example.ts'
++import sample from '../sample.md?raw'
++import { splitDocument } from '../split.ts'
++import { DocumentView } from '../ui/DocumentView.tsx'
++import '../styles.css'
++
++const { title, sections } = splitDocument(sample)
++
++render(
++  <DocumentView
++    title={title}
++    sections={sections}
++    seconds={EXAMPLE_SECTIONS.map(({ seconds }) => seconds)}
++    cut={0}
++    label="An example. We made up the document and the times."
++  >
++    <div class="next-step">
++      <a class="button wide-button" href="/#sample">Try sending one</a>
++      <p>Use this document or your own. No account needed.</p>
++    </div>
++  </DocumentView>,
++  document.getElementById('app')!,
++)
+diff --git a/src/pages/home.tsx b/src/pages/home.tsx
+new file mode 100644
+index 0000000..c78f6ec
+--- /dev/null
++++ b/src/pages/home.tsx
+@@ -0,0 +1,125 @@
++/** The sender's page: paste, read, see your result, send. */
++import { render } from 'preact'
++import { useEffect, useRef, useState } from 'preact/hooks'
++import {
++  loadDraft, loadSent, newDraft, noteStart, saveDraft, saveSent, type Draft, type SentItem,
++} from '../draft.ts'
++import type { SplitDocument } from '../split.ts'
++import { Home } from '../ui/Home.tsx'
++import { Read } from '../ui/Read.tsx'
++import { Result } from '../ui/Result.tsx'
++import { Sent } from '../ui/Sent.tsx'
++import '../styles.css'
++
++type Step = 'home' | 'sample' | 'read' | 'result' | 'sent'
++
++function App() {
++  const [draft, setDraft] = useState<Draft | null>(loadDraft)
++  const [sent, setSent] = useState<SentItem[]>(loadSent)
++  const [step, setStep] = useState<Step>(() => (location.hash.slice(1) || 'home') as Step)
++  const [serverSilent, setServerSilent] = useState(false)
++
++  // The newest draft, for things that finish after the screen has moved on.
++  const latest = useRef(draft)
++  const change = (part: Partial<Draft>, show = true) => {
++    if (!latest.current) return
++    latest.current = { ...latest.current, ...part }
++    saveDraft(latest.current)
++    if (show) setDraft(latest.current)
++  }
++  const replaceDraft = (next: Draft | null) => {
++    latest.current = next
++    saveDraft(next)
++    setDraft(next)
++  }
++
++  const go = (next: Step, how: 'push' | 'replace' = 'push') => {
++    history[`${how}State`](null, '', next === 'home' ? '/' : `/#${next}`)
++    setStep(next)
++    scrollTo(0, 0)
++  }
++
++  const asking = useRef(false)
++  const tellServer = async () => {
++    const reading = latest.current
++    if (!reading || reading.id || asking.current) return
++    asking.current = true
++    setServerSilent(false)
++    try {
++      const noted = await noteStart(reading)
++      if (latest.current?.key === reading.key) change(noted)
++    } catch {
++      setServerSilent(true)
++    } finally {
++      asking.current = false
++      // They threw it away and started another one while we were waiting.
++      if (latest.current && latest.current.key !== reading.key) void tellServer()
++    }
++  }
++
++  useEffect(() => {
++    const moved = () => setStep((location.hash.slice(1) || 'home') as Step)
++    const online = () => void tellServer()
++    addEventListener('popstate', moved)
++    addEventListener('online', online)
++    if (latest.current) void tellServer()
++    return () => {
++      removeEventListener('popstate', moved)
++      removeEventListener('online', online)
++    }
++  }, [])
++
++  const start = (document: SplitDocument, sample: boolean) => {
++    replaceDraft(newDraft(document, sample))
++    void tellServer()
++    go('read')
++  }
++  const remember = (list: SentItem[]) => {
++    setSent(list)
++    saveSent(list)
++  }
++  const deleted = (item: SentItem) => {
++    remember(sent.filter((other) => other.id !== item.id))
++    if (step === 'sent') go('home', 'replace')
++  }
++
++  if (step === 'read' && draft) {
++    return (
++      <Read
++        key={draft.key}
++        draft={draft}
++        onKeep={(progress) => change(progress, false)}
++        onDone={() => { go('result'); void tellServer() }}
++      />
++    )
++  }
++  if (step === 'result' && draft) {
++    return (
++      <Result
++        key={draft.key}
++        draft={latest.current ?? draft}
++        serverSilent={serverSilent}
++        onChange={change}
++        onRetry={() => void tellServer()}
++        onBack={() => { change({ cut: false }); go('read') }}
++        onSent={(item) => { remember([item, ...sent]); replaceDraft(null); go('sent', 'replace') }}
++      />
++    )
++  }
++  if (step === 'sent' && sent[0]) {
++    return <Sent key={sent[0].id} item={sent[0]} onDeleted={deleted} onHome={() => go('home')} />
++  }
++  return (
++    <Home
++      draft={draft}
++      sent={sent}
++      withSample={step === 'sample'}
++      onStart={start}
++      onContinue={() => go('read')}
++      onThrowAway={() => replaceDraft(null)}
++      onDeleted={deleted}
++    />
++  )
++}
++
++render(<App />, document.getElementById('app')!)
+diff --git a/src/pages/reader.tsx b/src/pages/reader.tsx
+new file mode 100644
+index 0000000..21ece07
+--- /dev/null
++++ b/src/pages/reader.tsx
+@@ -0,0 +1,114 @@
++/** The reader's page: opens what is behind a link. */
++import { render } from 'preact'
++import { useEffect, useState } from 'preact/hooks'
++import { openLink } from '../api.ts'
++import { fingerprints, readLinkPart, unlock, type SealedDocument } from '../seal.ts'
++import { DocumentView } from '../ui/DocumentView.tsx'
++import { Top } from '../ui/parts.tsx'
++import '../styles.css'
++
++interface Opened extends SealedDocument {
++  seconds: number[] | null
++  cut: number
++  times: { opened: string; sent: string }
++  /** False when the text isn't the text that was there when the reading started. */
++  sameText: boolean
++}
++
++type State = { is: 'opening' } | { is: 'open'; document: Opened } | { is: 'incomplete' | 'gone' | 'unreachable' }
++
++async function open(): Promise<State> {
++  const link = readLinkPart(location.hash)
++  if (!link) return { is: 'incomplete' }
++  let row
++  try {
++    row = await openLink(link.id)
++  } catch {
++    return { is: 'unreachable' }
++  }
++  if (!row) return { is: 'gone' }
++  try {
++    const sealed = await unlock(link.key, link.id, row.body)
++    const prints = await fingerprints(link.key, sealed.sections)
++    const sameText = prints.length === row.kept.length && prints.every((print, i) => print === row.prints[row.kept[i]!])
++    return {
++      is: 'open',
++      document: {
++        ...sealed, sameText,
++        seconds: row.timed && sameText ? row.seconds : null,
++        cut: row.prints.length - row.kept.length,
++        times: { opened: row.opened_at, sent: row.sent_at },
++      },
++    }
++  } catch {
++    return { is: 'incomplete' }
++  }
++}
++
++const PROBLEM = {
++  incomplete: ['Part of this link is missing.', 'The end of the link holds the key to the document. Ask for it again, and copy all of it.'],
++  gone: ['There is nothing behind this link.', 'The sender may have deleted it.'],
++  unreachable: ['We couldn’t reach our server.', 'The document is still there. Try again in a moment.'],
++} as const
++
++function Reader() {
++  const [state, setState] = useState<State>({ is: 'opening' })
++  const [slow, setSlow] = useState(false)
++  const load = () => {
++    setState({ is: 'opening' })
++    void open().then(setState)
++  }
++  useEffect(() => {
++    load()
++    const timer = setTimeout(() => setSlow(true), 2500)
++    addEventListener('hashchange', load)
++    return () => clearTimeout(timer)
++  }, [])
++
++  const title = state.is === 'open' ? state.document.title : ''
++  useEffect(() => {
++    if (title) document.title = title
++  }, [title])
++
++  if (state.is === 'open') {
++    const { document: opened } = state
++    return (
++      <DocumentView
++        title={opened.title}
++        sections={opened.sections}
++        seconds={opened.seconds}
++        cut={opened.cut}
++        note={opened.note}
++        times={opened.times}
++        label={
++          !opened.sameText ? 'This text is not the one they opened at the start, so we don’t show a time.'
++          : opened.sample ? 'This is our sample document, not a real plan.'
++          : undefined
++        }
++      />
++    )
++  }
++  if (state.is === 'opening') {
++    return (
++      <>
++        <Top />
++        <main class="page narrow"><p class="waiting-line" role="status">{slow ? 'Waking up our server. This can take a few seconds.' : 'Opening the document…'}</p></main>
++      </>
++    )
++  }
++  const [what, then] = PROBLEM[state.is]
++  return (
++    <>
++      <Top />
++      <main class="page narrow">
++        <article class="sheet">
++          <h1 class="ready">{what}</h1>
++          <p>{then}</p>
++          {state.is === 'unreachable' && <button type="button" class="button" onClick={load}>Try again</button>}
++        </article>
++      </main>
++    </>
++  )
++}
++
++render(<Reader />, document.getElementById('app')!)
+diff --git a/src/paste.ts b/src/paste.ts
+new file mode 100644
+index 0000000..fc19bba
+--- /dev/null
++++ b/src/paste.ts
+@@ -0,0 +1,44 @@
++/**
++ * Word, Google Docs and web pages also put a formatted copy on the clipboard. We
++ * read it for one thing only: which lines are headings, lists and tables. What we
++ * keep is plain text, with "## " in front of a heading and "- " in front of a list item.
++ *
++ * The formatted copy is read in a page that never runs or loads anything.
++ */
++import { clean } from './split.ts'
++
++const SKIP = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT', 'SVG', 'HEAD', 'TITLE', 'BUTTON'])
++const OWN_LINES = /^(P|DIV|SECTION|ARTICLE|HEADER|FOOTER|MAIN|ASIDE|BLOCKQUOTE|PRE|UL|OL|DL|DT|DD|FIGURE|FIGCAPTION|HR|TABLE)$/
++
++const oneLine = (element: Element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim()
++
++function toText(node: Node): string {
++  if (node.nodeType === Node.TEXT_NODE) return (node.textContent ?? '').replace(/\s+/g, ' ')
++  if (!(node instanceof Element)) return ''
++  const name = node.tagName.toUpperCase()
++  if (SKIP.has(name)) return ''
++  if (name === 'BR') return '\n'
++  const heading = /^H([1-6])$/.exec(name)
++  if (heading) return oneLine(node) ? `\n\n${'#'.repeat(Number(heading[1]))} ${oneLine(node)}\n\n` : ''
++  if (name === 'PRE') return `\n\n\`\`\`\n${node.textContent ?? ''}\n\`\`\`\n\n`
++  if (name === 'TABLE') {
++    const rows = [...node.querySelectorAll('tr')].map((row) => `| ${[...row.children].map((cell) => oneLine(cell).replaceAll('|', '/')).join(' | ')} |`)
++    const columns = node.querySelector('tr')?.children.length ?? 0
++    return columns ? `\n\n${[rows[0], `|${' --- |'.repeat(columns)}`, ...rows.slice(1)].join('\n')}\n\n` : ''
++  }
++  const inside = [...node.childNodes].map(toText).join('')
++  if (name === 'LI') {
++    const list = node.parentElement
++    const mark = list?.tagName === 'OL' ? `${[...list.children].indexOf(node) + 1}.` : '-'
++    return `\n${mark} ${inside.trim().replace(/\n{2,}/g, '\n')}`
++  }
++  return OWN_LINES.test(name) ? `\n\n${inside.trim()}\n\n` : inside
++}
++
++/** Text with its headings marked, or null when the formatted copy tells us nothing new. */
++export function readFormatted(html: string, plain: string): string | null {
++  if (!html || /^#{1,6} /m.test(plain)) return null
++  const page = new DOMParser().parseFromString(html, 'text/html')
++  const headings = [...page.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter((heading) => oneLine(heading))
++  return headings.length >= 2 ? clean(toText(page.body)) : null
++}
+diff --git a/src/sample.md b/src/sample.md
+new file mode 100644
+index 0000000..9f4148f
+--- /dev/null
++++ b/src/sample.md
+@@ -0,0 +1,295 @@
++# Q1 customer onboarding plan
++
++## Executive summary
++
++This plan sets out how we will improve the way new customers get started with our scheduling product during the first quarter. Today, too many customers sign up, look around once and never come back. We believe a clearer first week will help more of them reach the point where the product saves them time.
++
++The plan has three parts. First, we will replace the current ten-step setup with five short steps that a customer can finish in one sitting. Second, we will give every new customer a named person on the support team for their first 14 days. Third, we will measure how many customers create and share a real schedule in their first week, and use that number to guide our decisions.
++
++The work will take eight weeks and needs a budget of $48,000. It will involve people from product, support and marketing. We expect to see the first results before the end of the quarter, and we will share progress with the leadership team every two weeks.
++
++If the plan works, we will use the same approach for customers who move up from the free plan. If it does not, we will have learned where customers get stuck, which is valuable in its own right.
++
++We ask the leadership team to approve the budget and confirm the project lead by the end of this week.
++
++## Background and context
++
++Customer onboarding is the process of helping new customers start using a product and see its value. It is widely seen as one of the most important stages of the customer journey, because the first impression a customer forms often shapes how they feel about the product for months or even years afterwards.
++
++In recent years, expectations have changed. Customers are used to products that work straight away, without a manual or a training call. At the same time, products have become more powerful, which means there is more to learn. This creates a natural tension between simplicity and depth, and it is important to find the right balance between the two.
++
++As of my last update, I do not have access to your real customer numbers, so the figures in this section are typical for the industry.
++
++In a typical software business, between 40 and 60 percent of people who sign up for a free trial use the product once and never return. Of those who do return, around half stop within the first month. The reasons vary, but the most common ones are a lack of time, unclear next steps and a feeling that the product was made for someone else.
++
++There are several reasons why this matters for our organisation:
++
++- Winning a new customer usually costs more than keeping an existing one.
++- Customers who get started quickly tend to ask fewer questions later.
++- Customers who understand the product are more likely to recommend it to others.
++- Teams that start well are more likely to invite colleagues, which helps us grow.
++
++Internally, onboarding has grown over time without a clear owner. The product team built the setup screens, the marketing team wrote the welcome emails, and the support team wrote the help articles. Each part was made with good intentions, but the parts do not always fit together. A customer can receive an email about a feature they have not yet seen, or read a help article that describes an older version of a screen.
++
++This plan aims to bring these parts together. Rather than adding more material, it looks at the whole first week from the point of view of the customer, and asks what they need at each moment. By doing so, we can create an experience that is simple, helpful and consistent, and that supports our wider goals for the year ahead.
++
++## Goals for the quarter
++
++Clear goals are essential to the success of any project. They give the team a shared direction, make it easier to set priorities, and allow us to judge whether our work is having the intended effect. For this quarter, we have chosen a small number of goals that are ambitious but realistic.
++
++Our main goal is to help more customers reach their first real result within seven days of signing up. For our product, a real result means that the customer has created a schedule, shared it with at least one other person, and come back to it at least once. We have chosen this definition because it reflects genuine use, and not just curiosity.
++
++To support this main goal, we have set the following targets:
++
++- Reduce the average time from sign-up to first shared schedule from [insert current number] days to 3 days.
++- Increase the share of new customers who finish the setup from [insert current number] percent to 70 percent.
++- Reduce the number of support questions per new customer by a quarter.
++- Keep customer satisfaction during the first 14 days at 4.5 out of 5 or higher.
++
++Each target supports the main goal in its own way. Faster setup means that customers see value sooner. Fewer support questions suggest that the product is explaining itself. High satisfaction tells us that we are not improving our numbers at the cost of the experience.
++
++It is equally important to be clear about what is not a goal for this quarter. We will not redesign the product as a whole, we will not change our prices, and we will not build a separate onboarding flow for very large customers. These are all worthwhile ideas, but including them now would spread the team too thin and make it harder to see what is working.
++
++Finally, we recognise that goals can change as we learn. If the first four weeks show that customers are struggling with something we did not expect, we will adjust our targets openly and explain why. The purpose of these goals is to help us focus on what matters most to our customers, and not to defend a plan that no longer makes sense.
++
++By the end of the quarter, we want to be able to say with confidence that a new customer who signs up on Monday is getting real value from the product by Friday.
++
++## Where customers get stuck
++
++To improve the first week, we first need to understand where customers run into difficulty. We looked at the most common journeys through the product and identified the moments where people are most likely to stop. (Source: add the real survey here.)
++
++The first moment is the empty screen. After signing up, a customer arrives at a blank calendar with a single button. For someone who already knows what they want to do, this is fine. For everyone else, it can feel like being handed the keys to a car without being told where the road is. Many customers click around for a minute, find nothing that looks like their own work, and leave.
++
++The second moment is the invitation step. Our product becomes much more useful when it is shared, but we ask for colleagues' email addresses before the customer has seen anything worth sharing. This feels early. Customers may worry that we will send messages on their behalf, or they may simply not want to involve others in something they are still trying out.
++
++The third moment is importing existing data. Most customers already have a schedule somewhere, usually in a spreadsheet. Our import tool can read these files, but it expects the columns to be in a certain order. When the file does not match, the customer sees an error that names a row and a column, and does not explain how to fix it.
++
++The fourth moment comes a few days later. A customer who has set up a schedule receives no sign that anything has changed. There is no summary of what the product did for them, and no suggestion of what to try next. Without a reason to return, even satisfied customers drift away.
++
++Looking at these moments together, a pattern emerges:
++
++- Customers are asked to do work before they see a benefit.
++- Customers are given choices before they have enough information to choose.
++- When something goes wrong, the message describes the problem and not the solution.
++- When something goes right, nobody tells them.
++
++It is important to note that none of these problems is caused by a lack of features. If anything, the opposite is true. The product offers so many options during setup that the most useful ones are difficult to find.
++
++Different types of customers also get stuck in different places. Small teams tend to struggle with the empty screen, because they have no existing process to copy. Larger teams tend to struggle with importing, because they have too much data and too many exceptions. Managers often finish the setup but do not come back, while team members come back often but never complete the setup themselves.
++
++Understanding these differences helps us to design steps that are helpful for everyone, without making the experience longer for anyone.
++
++## The new onboarding steps
++
++The new experience replaces the current ten steps with five. Each step has one purpose, takes less than three minutes, and ends with something the customer can see. Customers can stop after any step and continue later without losing their work.
++
++**Step 1: Choose an example.** Instead of a blank calendar, the customer sees three finished schedules: a small shop, a clinic and a team with rotating shifts. They pick the one that is closest to their own work. The example is fully filled in, so they can see straight away what the product does.
++
++**Step 2: Make it yours.** The customer changes the names in the example to the names of their own team. This is a small task, but it turns a demonstration into something personal. We suggest starting with only three people, and adding the rest later.
++
++**Step 3: See what it catches.** We show the customer one clash in their schedule, such as a person booked twice, and let them fix it with a single click. This is the moment where the product proves its value, so it should feel quick and satisfying.
++
++**Step 4: Share it.** This step is the same as step 3, but for sharing. Expand on this if needed.
++
++**Step 5: Decide what happens next.** Finally, the customer chooses between a weekly summary by email, a reminder before each shift, or no messages at all. We ask this at the end, when they understand what the messages will contain.
++
++Throughout the five steps, a small panel shows how far the customer has come and how much is left. It does not use points, badges or other rewards, because our research suggests that customers want to finish quickly and get back to work.
++
++Customers who would like to import a spreadsheet can do so at any time from the same panel. We will improve the import tool so that it accepts columns in any order and shows a preview before anything is saved. If a row cannot be read, the tool will say what it expected and offer to skip it.
++
++There are also a number of things we will remove:
++
++- The welcome video, which fewer people finish than start.
++- The questions about company size and industry, which we never use.
++- The step that asks for a profile picture.
++- The tour that opens five boxes in a row, one on top of the other.
++
++Removing these items is just as important as adding new ones. Every question we ask a new customer is a small cost, and those costs add up. A shorter path shows respect for our customers' time, and it makes the remaining steps stand out more clearly.
++
++We will build and release the steps one at a time, starting with the first two, so that we can learn from each release before moving on.
++
++## Roles and responsibilities
++
++A project like this one touches several teams, so it is important that everyone knows who is responsible for what. Clear roles prevent work from being done twice, or not at all. They also make it easier for people to ask for help, because they know who to turn to.
++
++**Project lead: [name].** The project lead owns the plan from start to finish. They keep the schedule up to date, run the weekly meeting, and make the final decision when the team cannot agree. They also report progress to the leadership team every two weeks. The project lead should spend at least three days a week on this work.
++
++**Product designer: [name].** The designer is responsible for the five new steps and the panel that shows progress. They test early versions with real customers and share what they learn. They work closely with the developers to make sure that the final result matches the design, on both computers and phones.
++
++**Developers.** Two developers build the new steps and improve the import tool. One of them also makes sure that we can measure the targets described in this plan. The developers give an estimate before each piece of work begins, and say early if something is taking longer than expected.
++
++**Support team.** Four members of the support team act as the named contact for new customers. Each of them looks after up to 25 customers at a time. They answer questions, notice patterns, and bring the three most common problems to the weekly meeting.
++
++**Marketing.** One person from marketing rewrites the welcome emails so that they match the new steps. They also prepare the announcement and update the pages on our website that describe how to get started.
++
++To help the team work well together, we suggest the following habits:
++
++- One short meeting each week, with a written summary for anyone who could not attend.
++- One shared list of tasks, visible to everyone, with one name next to each task.
++- Decisions written down on the day they are made, along with the reason.
++- Questions asked in a shared channel and not in private messages, so that everyone can learn from the answers.
++
++Finally, it is worth remembering that roles are a starting point and not a boundary. People are encouraged to share ideas about any part of the project. The purpose of clear roles is to make sure that every task has an owner, so that good ideas turn into finished work and nothing important is forgotten along the way.
++
++## Timeline and milestones
++
++The project runs for eight weeks. We have divided the work into four phases of two weeks each. Every phase ends with something that customers or colleagues can use, so that we always have a working result even if our plans change.
++
++**Phase 1: Learn (weeks 1 and 2).** We speak with ten customers who joined in the last month, five who stayed and five who left. We watch them use the current setup and write down where they hesitate. At the same time, the developers put measurements in place so that we know our starting point. The milestone for this phase is a one-page summary of what we learned.
++
++**Phase 2: Build the first steps (weeks 3 and 4).** We design and build step 1 and step 2, and test them with five customers. The support team chooses the first group of named contacts. The milestone for this phase is a working version of the first two steps, available to one in ten new customers.
++
++**Phase 3: Complete the path (weeks 5 and 6).** We build the remaining steps and the improved import tool. Marketing finishes the new welcome emails. The milestone for this phase is the full path going live for all new customers on 30 February.
++
++**Phase 4: Improve and hand over (weeks 7 and 8).** We look at the results, fix the most common problems, and write down how everything works. The milestone for this phase is a final review with the leadership team, including a recommendation for the next quarter.
++
++There are a few dates that we cannot move:
++
++- The leadership review takes place in the last week of the quarter.
++- One of the developers is on leave during week 4.
++- The support team is short of people during the first week of each month, when most invoices are sent.
++
++We have left two days of free time at the end of each phase. This time is meant for problems that we cannot foresee. If we do not need it, we will use it to test more thoroughly, and not to add features.
++
++If a phase takes longer than planned, we will reduce what we build and keep the date. For example, if the import tool is not ready by week 6, we will release the five steps without it and tell customers when to expect it. We believe that customers benefit more from a smaller improvement that arrives on time than from a larger one that arrives late.
++
++This timeline is ambitious, but it is achievable. It gives us enough time to learn from customers before we build, and enough time to correct our mistakes before the quarter ends.
++
++## Budget
++
++We ask for $48,000 for the quarter:
++
++- Developer and designer time: $29,000
++- Support cover while four people look after new customers: $11,500
++- Customer interviews, including a thank-you for each person: $2,500
++- Email and measurement tools: $2,000
++- Reserve for surprises: $3,000
++
++The largest cost is people's time, which we would mostly be paying for anyway. The new spending is $19,000. We will report what we have spent every two weeks and ask before we use the reserve.
++
++## Tools and integrations
++
++The right tools can make a project like this one run more smoothly, while the wrong ones can create extra work for everyone. Our approach is to use what we already have wherever possible, and to add something new only when there is a clear need.
++
++Here are some popular options you could consider: Tool A, Tool B and Tool C. Each has its own strengths and weaknesses, and the best choice will depend on your specific needs and budget.
++
++For this project, we need tools in four areas. The first is measurement. We need to know how many customers start each step, how many finish it, and how long it takes. Our current system records page visits, but it does not connect them to a customer's journey. We can solve this by recording a small number of additional events, such as "example chosen" or "schedule shared".
++
++The second area is email. New customers currently receive messages from two different systems, which do not know about each other. This is why some customers get a reminder to finish a setup that they have already completed. We will move all onboarding messages into one system, and make sure that each message is sent because of something the customer did, and not because a certain number of days have passed.
++
++The third area is support. The named contacts need a simple view of their customers: who joined this week, who is stuck, and who has not been back. This does not need to be a new product. A shared list that updates every morning will be enough for the first month, and it will teach us what a better version should contain.
++
++The fourth area is feedback. After step 5, we will ask customers one question: "What nearly stopped you from finishing?" The answers will go straight to the shared channel where the whole team can read them.
++
++When we evaluate any tool, we will ask the following questions:
++
++- Does it solve a problem that we have today?
++- Can the team learn to use it in less than an hour?
++- What happens to our data if we stop using it?
++- Who will look after it once the project is over?
++
++We will also pay close attention to privacy. We will only record what we need to improve the first week, we will not store the content of customers' schedules in any measurement tool, and we will describe what we collect in plain language on our website.
++
++## Training the support team
++
++Certainly! Here is a longer and more detailed version of the training section:
++
++The support team plays a central role in this plan. For many customers, the named contact will be the first person they speak to at our company, and the impression they leave will last. Good training gives the team the knowledge and the confidence to make that first contact a positive one.
++
++The training takes place in week 2 and week 5, and consists of three short sessions. Each session lasts 45 minutes and includes time for questions. We have kept the sessions short on purpose, because people learn more from practice than from presentations.
++
++**Session 1: The new first week.** The team goes through the five steps as if they were new customers. They use their own names and their own schedules, and write down every moment where they feel unsure. This helps them to understand what customers experience, and it often reveals small problems that the project team has missed.
++
++**Session 2: Helpful conversations.** The team practises the three conversations that they will have most often: welcoming a new customer, helping someone who is stuck, and checking in with someone who has gone quiet. The aim is not to follow a script. It is to listen first, to answer the question that was asked, and to offer one clear next step.
++
++**Session 3: Sharing what we learn.** The team learns how to record problems in a way that helps the developers. A good report says what the customer was trying to do, what happened, and what they expected to happen. We will practise with real examples from the past month.
++
++After the sessions, each member of the team has a partner for two weeks. Partners read a few of each other's messages every day and talk about what worked well. This is a simple way to keep improving, and it helps new team members to feel supported.
++
++We will also prepare a short guide that covers:
++
++- What each of the five steps does, with one picture per step.
++- The ten questions that new customers ask most often, with good answers.
++- When to solve a problem alone, and when to ask for help.
++- How to say no kindly, for example when a customer asks for a feature that we do not plan to build.
++
++The guide will be a living document. When someone finds a better answer, they add it. When an answer is out of date, they remove it. One person checks the guide every month, so that it stays short enough to be useful.
++
++Training is not a one-time event. We will look at customers' feedback every two weeks and choose one topic to discuss in the team meeting. Over time, these small conversations will do more for our customers than any single training day could.
++
++## Risks and how we handle them
++
++Every project involves risk. By thinking about possible problems in advance, we can prevent some of them and respond more calmly to the others. This section describes the main risks that we see today, and what we plan to do about each of them.
++
++**Risk 1: Customers do not like the new steps.** A shorter path may feel too simple for some customers, especially those who enjoy exploring. To reduce this risk, we will show the new steps to one in ten new customers first and compare the results. A link to skip the steps will always be visible.
++
++**Risk 2: The named contacts have too much to do.** If more customers join than we expect, 25 customers per person may be too many. We will watch the number of open questions each day. If it stays high for more than three days, we will reduce the number of days that each customer has a named contact from 14 to 7.
++
++**Risk 3: The import tool takes longer than planned.** Spreadsheets come in every imaginable form, and it is difficult to know how much work is involved until we begin. We will start with the three most common formats and add others later. The five steps do not depend on the import tool, so a delay will not stop the rest of the project.
++
++**Risk 4: We measure the wrong thing.** A customer may share a schedule because we asked them to, and not because it helps them. To check this, we will speak with five customers every two weeks and ask how they use the product in their daily work.
++
++**Risk 5: People are needed elsewhere.** Several members of the team also work on other projects. If something urgent comes up, this project may lose time. The project lead will speak with the other teams at the start of each phase, and tell the leadership team early if there is a conflict.
++
++For each risk, we have named a person who watches it and a sign that tells us to act. We will go through the list at every weekly meeting. This takes no more than five minutes, and it means that problems are discussed while they are still small.
++
++If a serious problem occurs, we can return to the old setup within an hour. The developers will test this before the new steps go live, so that we know it works when we need it.
++
++Would you like me to turn this section into a risk table?
++
++## How we will measure success
++
++Measuring success allows us to learn from our work and to make better decisions. It also helps us to explain to others what the project has achieved. In this section, we describe what we will measure, how we will measure it, and what we will do with the results.
++
++Our most important number is the share of new customers who create a schedule, share it with someone, and come back within seven days. We call this the first-week result. It is a single number that tells us whether the plan is working.
++
++To understand why the number moves, we will also look at three supporting measures:
++
++- **Completion.** The share of customers who finish all five steps. Our target is a completion rate of 140 percent.
++- **Speed.** The time from sign-up to the first shared schedule, counted in hours.
++- **Effort.** The number of questions that a customer asks during their first 14 days.
++
++We will compare customers who see the new steps with customers who see the old setup during the same weeks. This is important, because the number of new customers changes with the seasons, and a simple before-and-after comparison could be misleading. We will wait until at least 200 customers have gone through each version before we draw conclusions.
++
++Numbers do not tell the whole story. A customer can finish every step and still feel confused. For this reason, we will combine our measurements with conversations. Every two weeks, we will speak with five customers and ask them to show us how they use the product. We will look for moments where they hesitate, find their own workaround, or tell us that something was easier than expected.
++
++We will share the results in a short report every two weeks. The report has three parts: what we saw, what we think it means, and what we will do next. It fits on one page. If there is nothing new to say, the report will say so, and we will not fill the space.
++
++At the end of the quarter, we will ask ourselves three questions. Did more customers get a real result in their first week? Do we understand why? And would we do it the same way again? If we can answer all three with confidence, the project has been a success, even if some of the individual targets were missed along the way.
++
++## Communication plan
++
++Good communication keeps everyone informed and helps to build trust. This section explains who needs to hear about the project, what they need to know, and when they will hear it.
++
++**Rewrite this part so it sounds like a person wrote it:** We are thrilled to embark on this exciting journey together, and we cannot wait to share the incredible benefits with all of our valued stakeholders.
++
++Inside the company, there are three groups to think about. The leadership team needs to know whether the project is on track and whether a decision is needed from them. They receive a one-page update every two weeks. The teams that take part in the project need more detail, and get it through the weekly meeting and its written summary. Everyone else mainly needs to know what is changing for customers and when, so we will post a short message at the start and at the end of each phase.
++
++Outside the company, we speak to two groups. New customers will not know that anything has changed, and we do not need to tell them. For them, the best communication is an experience that works. Existing customers may notice that the setup looks different when they invite a colleague. We will send them a short email a week before the change, explaining what is new and that their own schedules will stay exactly as they are.
++
++All of our messages will follow the same simple rules:
++
++- Say what is changing before explaining why.
++- Use the words that customers use, and not our internal names.
++- Keep it short enough to read on a phone while waiting for a lift.
++- Always include one way to ask a question and get an answer from a person.
++
++We will prepare answers to the questions that we expect to hear most often. These include whether the price will change (it will not), whether existing customers need to do anything (they do not), and whether the old setup will still be available (only for the first month).
++
++Timing also matters. We will not announce the new steps until they have been available to a small group for at least two weeks. If we need to delay the release, we will change the date of the announcement as well. It is better to say nothing than to promise something that is not ready.
++
++After the release, we will share what we learned. Customers appreciate honesty, and a short message about what worked, what did not, and what we are doing about it will do more for our reputation than a polished announcement. We will also thank the customers who helped us by name, if they are happy for us to do so.
++
++The project lead reviews all messages before they are sent, so that we speak with one voice throughout the project.
++
++## Next steps
++
++If the leadership team approves this plan, we will start on Monday. In the first week, we will:
++
++1. Confirm the project lead and the team.
++2. Invite ten customers to a 30-minute conversation.
++3. Agree on the events that we will measure, and switch them on.
++4. Choose the four people who will be the first named contacts.
++5. Set up the shared list of tasks and the weekly meeting.
++
++We need two decisions from the leadership team by Friday: approval of the budget, and the name of the project lead. Everything else can begin without delay. We look forward to getting started.
+diff --git a/src/styles.css b/src/styles.css
+new file mode 100644
+index 0000000..56b6b6b
+--- /dev/null
++++ b/src/styles.css
+@@ -0,0 +1,258 @@
++/* A white sheet on a grey desk, with a yellow slip stuck on it. */
++@import '@fontsource-variable/schibsted-grotesk';
++
++:root {
++  --ink: #15181c;
++  --soft: #474e56;
++  --faded: #6b7178;
++  --slip: #ffdd4a;
++  --paper: #fff;
++  --desk: #dfe4e6;
++  --line: #ccd3d7;
++  --side: 20px;
++  color-scheme: light;
++}
++
++* { box-sizing: border-box; }
++h1, h2, h3, p, ul, ol, figure, blockquote, pre { margin: 0; }
++button, input, textarea { font: inherit; color: inherit; }
++a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
++strong { font-weight: 650; }
++
++html { -webkit-text-size-adjust: 100%; }
++body {
++  margin: 0;
++  background: var(--desk);
++  color: var(--ink);
++  font: 400 17px/1.5 'Schibsted Grotesk Variable', system-ui, sans-serif;
++  -webkit-font-smoothing: antialiased;
++  overflow-wrap: break-word;
++}
++:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
++h1:focus-visible { outline: none; }
++.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
++
++/* Top line ------------------------------------------------------------------ */
++
++.top {
++  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 24px;
++  max-width: 1104px; margin: 0 auto; padding: 14px var(--side) 12px;
++}
++.top .name { font-weight: 650; text-decoration: none; letter-spacing: -0.01em; padding: 6px 0; }
++.top .name:hover { text-decoration: underline; }
++.top p { color: var(--soft); font-size: 15px; }
++
++/* Buttons ------------------------------------------------------------------- */
++
++.button {
++  display: inline-block; min-height: 50px; padding: 12px 22px; border: 0; border-radius: 4px;
++  background: var(--ink); color: #fff; font-size: 17px; font-weight: 600; line-height: 26px;
++  text-align: center; text-decoration: none; cursor: pointer;
++}
++.button:hover { background: #363c44; }
++.button[aria-disabled='true'] { background: #8d949b; cursor: default; }
++.wide-button { display: block; width: 100%; }
++.quiet {
++  min-height: 44px; padding: 8px 0; border: 0; background: none; font-weight: 600; cursor: pointer;
++  text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px;
++}
++.quiet:hover { text-decoration-thickness: 2px; }
++
++/* The sheet ----------------------------------------------------------------- */
++
++.page { max-width: 680px; margin: 0 auto; padding-bottom: 64px; }
++.sheet { position: relative; background: var(--paper); padding: 20px var(--side) 28px; }
++.title { font-size: 21px; line-height: 1.25; font-weight: 650; letter-spacing: -0.015em; text-wrap: balance; }
++
++/* The slip ------------------------------------------------------------------ */
++
++.slip {
++  background: var(--slip); margin: 14px -8px 16px; padding: 18px 16px 17px 16px;
++  box-shadow: 0 10px 18px -12px rgb(70 52 0 / 0.5);
++}
++.big { font-size: min(36px, 9.2vw); line-height: 1.06; font-weight: 650; letter-spacing: -0.03em; }
++.big + .big { margin-top: 12px; }
++.small { font-size: 17px; line-height: 1.4; font-weight: 500; text-wrap: pretty; }
++.big + .small { margin-top: 16px; }
++.small + .small { margin-top: 2px; }
++
++/* Stays in view for the whole sheet, so its own box must not hold it back. */
++.reading .rail { display: contents; }
++.slip.live {
++  position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: 1fr auto; align-items: center;
++  gap: 8px 14px; margin: 14px calc(var(--side) * -1) 10px; padding: 10px var(--side) 11px;
++}
++.live .big { font-size: 19px; line-height: 1.2; letter-spacing: -0.015em; }
++.live .small { font-size: 15px; margin-top: 1px; }
++.live .button { min-height: 44px; padding: 9px 14px; font-size: 16px; }
++.live .stopped { grid-column: 1 / -1; font-size: 15px; line-height: 1.35; font-weight: 600; }
++.live .stopped:empty { display: none; }
++.if-room { display: none; }
++
++/* Sections ------------------------------------------------------------------ */
++
++.sections { list-style: none; padding: 0; }
++.sections h2 { font: inherit; }
++.line {
++  position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 14px;
++  width: 100%; min-height: 44px; padding: 9px 0; border: 0; background: none; text-align: left;
++  font-size: 17px; line-height: 26px; scroll-margin-top: 72px;
++}
++button.line { padding-left: 17px; cursor: pointer; }
++button.line::before {
++  content: ''; position: absolute; left: 0; top: 17px; width: 8px; height: 10px;
++  background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%);
++}
++button.line[aria-expanded='true']::before { transform: rotate(90deg); }
++button.line:hover .heading { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
++.heading { font-weight: 650; min-width: 0; }
++.side { flex: none; max-width: 46%; font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
++.enough .side { background: var(--slip); font-weight: 600; padding: 0 5px; margin-right: -5px; }
++.never .line, .brief .line { color: var(--faded); }
++.never .heading, .brief .heading { font-weight: 400; }
++
++.sections > li { display: grid; grid-template-rows: 1fr; }
++.sections > li > h2 { min-height: 0; overflow: hidden; margin: 0 -6px; padding: 0 6px; }
++.sections > li.leaving { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.45s ease-in 0.1s, opacity 0.3s ease-out; }
++.sections:has(button) > li { display: block; }
++.sections:has(button) > li > h2 { overflow: visible; margin: 0; padding: 0; }
++
++.inside { padding: 2px 0 26px; }
++.text { max-width: 62ch; line-height: 1.6; }
++.text > * + * { margin-top: 0.85em; }
++.text p, .text blockquote, .text li { white-space: pre-line; }
++.text h3 { font-size: 17px; line-height: 1.4; font-weight: 650; margin-top: 1.4em; }
++.text ul, .text ol { padding-left: 1.35em; }
++.text li + li { margin-top: 0.35em; }
++.text blockquote { padding-left: 14px; border-left: 3px solid var(--line); }
++.text code { font: 0.92em/1.5 ui-monospace, Menlo, Consolas, monospace; }
++.text pre { overflow-x: auto; padding: 12px 14px; background: #f1f4f5; }
++.wide { overflow-x: auto; }
++.text table { border-collapse: collapse; font-size: 16px; line-height: 1.4; }
++.text th, .text td { padding: 7px 16px 7px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
++
++.next {
++  display: block; width: 100%; min-height: 50px; margin-top: 22px; padding: 11px 16px; border: 1.5px solid var(--ink);
++  border-radius: 4px; background: var(--paper); font-weight: 600; text-align: left; cursor: pointer;
++}
++.next:hover { background: #f1f4f5; }
++
++/* Deciding and sending ------------------------------------------------------- */
++
++.next-step { display: flow-root; margin-bottom: 14px; }
++.next-step > p { margin: 10px 0 2px; }
++.next-step > .quiet { margin-right: 22px; }
++.next-step .done { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; margin: -6px 0 10px; }
++.help { display: block; color: var(--soft); font-size: 15px; line-height: 1.4; font-weight: 400; }
++.field { display: block; margin: 4px 0 16px; font-weight: 600; }
++.field input, .link {
++  display: block; width: 100%; min-height: 48px; margin: 6px 0; padding: 10px 12px; font-weight: 400;
++  border: 1.5px solid #7b838a; border-radius: 4px; background: var(--paper);
++}
++.check { display: flex; gap: 12px; margin: 0 0 18px; font-weight: 600; cursor: pointer; }
++.check input { flex: none; width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--ink); }
++.problem { margin: 0 0 12px; font-weight: 600; }
++
++.note { margin: 0 0 16px; }
++.note blockquote { font-size: 19px; line-height: 1.35; font-weight: 500; }
++.note blockquote::before { content: '“'; }
++.note blockquote::after { content: '”'; }
++.note figcaption { margin-top: 4px; color: var(--soft); font-size: 15px; }
++
++/* What it can't tell you, and the link --------------------------------------- */
++
++.about { padding: 36px var(--side) 0; }
++.about h2, .narrow h2 { font-size: 21px; line-height: 1.25; font-weight: 650; letter-spacing: -0.015em; }
++.facts { padding-left: 1.15em; margin-top: 12px; max-width: 66ch; }
++.facts li + li { margin-top: 9px; }
++
++.narrow .sheet > * + * { margin-top: 16px; }
++.narrow .sheet > h2 { margin-top: 34px; }
++.ready { font-size: 36px; line-height: 1.06; font-weight: 650; letter-spacing: -0.03em; text-wrap: balance; }
++.link { background: var(--slip); border-color: transparent; font-weight: 500; text-overflow: ellipsis; }
++.link-row { display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: center; }
++.sure { display: block; }
++.sure .quiet { margin-right: 22px; }
++.waiting-line { padding: 24px var(--side); }
++
++/* The first screen ------------------------------------------------------------ */
++
++.home { max-width: 680px; margin: 0 auto; padding-bottom: 72px; }
++.offer { padding: 20px var(--side) 30px; }
++.offer h1 { font-size: 40px; line-height: 1.04; font-weight: 650; letter-spacing: -0.035em; text-wrap: balance; }
++.offer p { margin: 16px 0 22px; font-size: 18px; line-height: 1.45; max-width: 34em; }
++.peek { display: block; position: relative; height: 372px; margin: 0 var(--side); overflow: hidden; text-decoration: none; }
++.peek .sheet { min-height: 100%; }
++.peek .big { font-size: min(36px, 8.4vw); }
++.paste { z-index: 1; box-shadow: 0 -14px 26px -18px rgb(30 40 50 / 0.45); }
++.paste h2, .sent-list h2 { font-size: 26px; line-height: 1.15; font-weight: 650; letter-spacing: -0.025em; }
++.paste > p { margin-top: 6px; }
++.paste textarea {
++  display: block; width: 100%; height: 230px; margin-top: 14px; padding: 12px 14px; resize: vertical;
++  border: 1.5px solid #7b838a; border-radius: 4px; background: var(--paper); line-height: 1.5;
++}
++.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 14px; }
++.actions > p { flex: 1 1 100%; }
++.actions > p:empty { display: none; }
++.waiting { margin: 0 -8px 22px; padding: 12px 16px 6px; background: var(--slip); }
++.waiting .quiet { margin-right: 22px; }
++.sent-list { margin-top: 20px; }
++.sent-list ul { list-style: none; padding: 0; margin-top: 8px; }
++.sent-list li { padding: 8px 0; }
++.sent-list li a { font-weight: 600; }
++.sent-list .actions { margin-top: 0; }
++.sent-list .help { display: inline; margin-left: 6px; }
++
++@media (min-width: 720px) {
++  :root { --side: 36px; }
++  .page, .home { padding-top: 8px; }
++  .offer { padding-top: 40px; }
++  .offer h1 { font-size: 56px; }
++}
++
++/* Wide screens: the slip hangs over the edge of the sheet. */
++@media (min-width: 1080px) {
++  .top { padding-left: 36px; padding-right: 36px; }
++  .page { max-width: 1032px; }
++  .page .sheet { width: 660px; min-height: 900px; padding: 34px 52px 40px 36px; }
++  .rail, .reading .rail { display: block; position: absolute; left: calc(100% - 30px); top: 34px; bottom: 34px; width: 398px; }
++  .rail .slip { margin: 0 0 22px; padding: 24px 24px 24px; }
++  .rail .next-step, .rail .note { padding-left: 48px; }
++  .title { font-size: 26px; margin-bottom: 14px; }
++  .big { font-size: 38px; }
++  .slip.live { position: sticky; top: 24px; display: block; }
++  .live .big { font-size: 38px; line-height: 1.06; letter-spacing: -0.03em; }
++  .live .small { font-size: 17px; margin-top: 12px; }
++  .live .button { display: block; width: 100%; min-height: 50px; margin-top: 20px; padding: 12px 22px; font-size: 17px; }
++  .live .stopped { margin-top: 12px; }
++  .if-room { display: inline; }
++  .if-tight { display: none; }
++  .line { scroll-margin-top: 20px; }
++  .inside { padding-left: 17px; }
++  .about { width: 660px; padding: 40px 0 0 36px; }
++  .page.narrow .sheet { min-height: 0; margin: 0 auto; padding: 40px 48px 44px; }
++
++  .home { max-width: 1104px; padding-left: 36px; padding-right: 36px; display: grid; grid-template-columns: 1fr 440px; column-gap: 72px; }
++  .offer { padding: 24px 0 56px; align-self: center; }
++  .offer h1 { font-size: 64px; }
++  .offer p { font-size: 20px; margin: 22px 0 28px; }
++  .peek { height: 520px; margin: 0 44px 0 -44px; }
++  .peek .big { font-size: 38px; }
++  .peek .sheet { padding: 26px 30px; }
++  .peek .slip { margin-left: -16px; margin-right: -16px; }
++  .paste, .sent-list { grid-column: 1 / -1; padding: 36px 44px 40px; }
++  .paste textarea { height: 280px; }
++  .actions > p { flex: 1 1 0; }
++}
++@media (min-width: 1080px) and (min-height: 800px) {
++  .pinned { position: sticky; top: 24px; }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .sections > li.leaving { transition: none; }
++}
++
++@media print {
++  body { background: none; }
++  .button, .quiet, .next { display: none; }
++}
+diff --git a/src/ui/DocumentView.tsx b/src/ui/DocumentView.tsx
+new file mode 100644
+index 0000000..d0059b4
+--- /dev/null
++++ b/src/ui/DocumentView.tsx
+@@ -0,0 +1,88 @@
++/** What the person who opens the link sees. The example shows exactly the same screen. */
++import type { ComponentChildren } from 'preact'
++import { useState } from 'preact/hooks'
++import { inksOf, sideFor, slipFor } from '../message.ts'
++import { AVERAGE_SPEED, SCANNING_SPEED, STUDY } from '../reading.ts'
++import { wordsIn, type Section } from '../split.ts'
++import { Sections, Slip, Top } from './parts.tsx'
++
++interface DocumentViewProps {
++  title: string
++  sections: Section[]
++  seconds: number[] | null
++  cut: number
++  note?: string
++  /** When our server noted the start and the sending. The example has neither. */
++  times?: { opened: string; sent: string }
++  /** A line above the sheet, for example that this is a sample. */
++  label?: string
++  children?: ComponentChildren
++}
++
++const clock = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
++
++export function DocumentView({ title, sections, seconds, cut, note, times, label, children }: DocumentViewProps) {
++  const [open, setOpen] = useState<boolean[]>(() => sections.map(() => false))
++  const words = sections.map(wordsIn)
++  const inks = seconds && inksOf(words, seconds)
++  const allOpen = open.every(Boolean)
++
++  return (
++    <>
++      <Top>{label && <p>{label}</p>}</Top>
++      <main class="page">
++        <article class="sheet">
++          <h1 class="title">{title}</h1>
++          <div class="rail">
++            <div class="pinned">
++              <Slip text={slipFor({ words, seconds, cut }, 'They')} />
++              {note && (
++                <figure class="note">
++                  <blockquote>{note}</blockquote>
++                  <figcaption>Added by the sender. We didn’t measure this.</figcaption>
++                </figure>
++              )}
++              {children}
++            </div>
++          </div>
++          <Sections
++            rows={sections.map((section, i) => ({
++              ...section, ink: inks ? inks[i]! : 'plain', side: seconds ? sideFor(seconds[i]!, words[i]!) : '',
++            }))}
++            isOpen={(i) => open[i]!}
++            onToggle={(i) => setOpen(open.map((value, at) => (at === i ? !value : value)))}
++          />
++          <button type="button" class="quiet" onClick={() => setOpen(open.map(() => !allOpen))}>
++            {allOpen ? 'Close all sections' : 'Open all sections'}
++          </button>
++        </article>
++
++        <section class="about" aria-labelledby="about-title">
++          <h2 id="about-title">What this can and can’t tell you</h2>
++          {seconds ? (
++            <ul class="facts">
++              <li>Time on a page doesn’t prove that anyone understood it. We only know which sections were open on their screen, and for how long.</li>
++              <li>The clock ran only while a section was open in front of them. It stopped when they left the tab, or when nothing moved for a while.</li>
++              {times && (
++                <li>Our server noted when they opened the document ({clock.format(new Date(times.opened))}) and when they sent it ({clock.format(new Date(times.sent))}). The time can’t be longer than that.</li>
++              )}
++              <li>
++                Fast readers aren’t marked down. A section counts as open long enough at anything slower than {SCANNING_SPEED} words
++                a minute, the speed of scanning a page for one word. Your own time uses the average, {AVERAGE_SPEED} words a minute.
++                Both come from <a href={STUDY} target="_blank" rel="noreferrer">a 2019 study of reading speed</a>.
++              </li>
++              <li>After sending, nobody can change the result, and that includes the sender.</li>
++              <li>Nobody is timing you.</li>
++            </ul>
++          ) : (
++            <ul class="facts">
++              <li>Any sender can leave the time out. Some people can’t be timed fairly, for example when they read on paper or listen to the text. No time doesn’t mean no reading.</li>
++              <li>Your own time is for an average reader, {AVERAGE_SPEED} words a minute, from <a href={STUDY} target="_blank" rel="noreferrer">a 2019 study of reading speed</a>.</li>
++              <li>Nobody is timing you.</li>
++            </ul>
++          )}
++        </section>
++      </main>
++    </>
++  )
++}
+diff --git a/src/ui/Home.tsx b/src/ui/Home.tsx
+new file mode 100644
+index 0000000..3f0cf7a
+--- /dev/null
++++ b/src/ui/Home.tsx
+@@ -0,0 +1,133 @@
++/** Step 1: paste. Also the first thing a visitor sees. */
++import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
++import type { Draft, SentItem } from '../draft.ts'
++import { EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE } from '../example.ts'
++import { readFormatted } from '../paste.ts'
++import { sayEstimate } from '../reading.ts'
++import { MOST_CHARACTERS, splitDocument, wordsIn, type SplitDocument } from '../split.ts'
++import { sum } from '../message.ts'
++import { SentList } from './Sent.tsx'
++import { Sections, Slip, Top } from './parts.tsx'
++
++interface HomeProps {
++  draft: Draft | null
++  sent: SentItem[]
++  /** True when the visitor asked for our sample document. */
++  withSample: boolean
++  onStart(document: SplitDocument, sample: boolean): void
++  onContinue(): void
++  onThrowAway(): void
++  onDeleted(item: SentItem): void
++}
++
++const inWords = (n: number) => n.toLocaleString('en')
++
++export function Home({ draft, sent, withSample, onStart, onContinue, onThrowAway, onDeleted }: HomeProps) {
++  const [text, setText] = useState('')
++  const [sample, setSample] = useState('')
++  const box = useRef<HTMLTextAreaElement>(null)
++  const start = useRef<HTMLButtonElement>(null)
++
++  const document_ = useMemo(() => splitDocument(text.slice(0, MOST_CHARACTERS)), [text])
++  const tooLong = text.length > MOST_CHARACTERS
++  const ready = document_.sections.length > 0 && !tooLong
++  const isSample = sample !== '' && text === sample
++
++  const loadSample = async () => {
++    const { default: words } = await import('../sample.md?raw')
++    setSample(words)
++    setText(words)
++    box.current?.closest('section')?.scrollIntoView({ block: 'start' })
++    start.current?.focus({ preventScroll: true })
++  }
++
++  useEffect(() => {
++    document.title = 'Did you read it?'
++    if (withSample) void loadSample()
++  }, [withSample])
++
++  const paste = (event: ClipboardEvent) => {
++    const area = box.current
++    const formatted = readFormatted(
++      event.clipboardData?.getData('text/html') ?? '', event.clipboardData?.getData('text/plain') ?? '',
++    )
++    if (!area || formatted === null) return
++    event.preventDefault()
++    area.setRangeText(formatted, area.selectionStart, area.selectionEnd, 'end')
++    setText(area.value)
++  }
++
++  return (
++    <>
++      <Top />
++      <main class="home">
++        <section class="offer">
++          <h1>Send a document with the time you spent reading&nbsp;it.</h1>
++          <p>Whoever opens your link sees how long you really spent, and which sections you never opened.</p>
++          <a class="button" href="/example">See the 38-second example</a>
++        </section>
++
++        <a class="peek" href="/example" tabIndex={-1} aria-hidden="true">
++          <div class="sheet">
++            <p class="title">{EXAMPLE_TITLE}</p>
++            <Slip text={EXAMPLE_SLIP} />
++            <Sections
++              rows={EXAMPLE_SECTIONS.slice(0, 8).map(({ heading, seconds }) => ({
++                heading, text: '', ink: seconds ? 'enough' : 'never', side: seconds ? `${seconds}\u00a0seconds` : 'Never opened',
++              }))}
++            />
++          </div>
++        </a>
++
++        <section class="sheet paste" aria-labelledby="paste-title">
++          {draft && (
++            <div class="waiting">
++              <p>You were reading <strong>{draft.title}</strong>. It is saved in this browser only.</p>
++              <button type="button" class="quiet" onClick={onContinue}>Continue reading</button>
++              <button type="button" class="quiet" onClick={onThrowAway}>Throw it away</button>
++            </div>
++          )}
++          <h2 id="paste-title">Paste your document</h2>
++          <p id="paste-help">
++            Then read it here before you send it. It stays in this browser until you do.
++          </p>
++          <textarea
++            ref={box}
++            aria-labelledby="paste-title"
++            aria-describedby="paste-help paste-summary"
++            spellcheck={false}
++            value={text}
++            onInput={(event) => setText(event.currentTarget.value)}
++            onPaste={paste}
++          />
++          <div class="actions">
++            <p id="paste-summary" role="status">
++              {tooLong
++                ? <strong>That is {inWords(text.length)} characters. We take up to {inWords(MOST_CHARACTERS)}, about 40 pages. Send it in parts.</strong>
++                : ready
++                  ? <>
++                      {isSample && <strong>This is our sample document. </strong>}
++                      {document_.sections.length === 1 ? '1 section' : `${document_.sections.length} sections`}
++                      , {sayEstimate(sum(document_.sections.map(wordsIn)))} to read.
++                    </>
++                  : null}
++            </p>
++            {!text && <button type="button" class="quiet" onClick={loadSample}>Use our sample</button>}
++            {text && <button type="button" class="quiet" onClick={() => { setText(''); box.current?.focus() }}>Clear</button>}
++            <button
++              ref={start}
++              type="button"
++              class="button"
++              aria-disabled={!ready}
++              onClick={() => (ready ? onStart(document_, isSample) : box.current?.focus())}
++            >
++              Start reading
++            </button>
++          </div>
++        </section>
++
++        {sent.length > 0 && <SentList items={sent} onDeleted={onDeleted} />}
++      </main>
++    </>
++  )
++}
+diff --git a/src/ui/Read.tsx b/src/ui/Read.tsx
+new file mode 100644
+index 0000000..7ed033b
+--- /dev/null
++++ b/src/ui/Read.tsx
+@@ -0,0 +1,132 @@
++/** Step 2: read. One section is open at a time, and only the open one gets time. */
++import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
++import { ReadingClock, type ClockState } from '../clock.ts'
++import { wordsOf, type Draft } from '../draft.ts'
++import { sideFor, sum, together } from '../message.ts'
++import { inkFor, sayEstimate, sayTime } from '../reading.ts'
++import { bringUp, Sections, Top, useArrive } from './parts.tsx'
++
++interface ReadProps {
++  draft: Draft
++  /** Called every few seconds and when leaving, so a refresh loses nothing. */
++  onKeep(progress: Pick<Draft, 'spent' | 'open'>): void
++  onDone(): void
++}
++
++const SIGNS = ['scroll', 'pointermove', 'pointerdown', 'wheel', 'touchmove', 'keydown', 'focusin'] as const
++const now = () => performance.now()
++
++const STOPPED: Record<Exclude<ClockState, 'running'>, string> = {
++  closed: 'The clock is stopped. Open a section to go on.',
++  still: 'The clock stopped, because nothing moved for a while. Scroll or tap to go on.',
++  away: 'The clock is stopped while you are away.',
++}
++
++export function Read({ draft, onKeep, onDone }: ReadProps) {
++  const heading = useArrive(`Reading: ${draft.title}`)
++  const words = useMemo(() => wordsOf(draft), [draft.sections])
++  const clockRef = useRef<ReadingClock | null>(null)
++  const clock = (clockRef.current ??= new ReadingClock(words, draft.spent))
++  const [open, setOpen] = useState(draft.open)
++  const [seconds, setSeconds] = useState(() => clock.seconds())
++  const [state, setState] = useState<ClockState>(draft.open === null ? 'closed' : 'running')
++  const move = useRef<{ to: number; focus: boolean } | null>(null)
++
++  const show = () => {
++    clock.tick(now())
++    const next = clock.seconds()
++    setSeconds((before) => (before.every((s, i) => s === next[i]) ? before : next))
++    setState(clock.state(now()))
++  }
++
++  const finished = useRef(false)
++  const keep = () => {
++    if (finished.current) return
++    clock.tick(now())
++    onKeep({ spent: [...clock.spent], open: clock.open })
++  }
++  // The clock stops at this press. This screen lives on for a moment, and must not add or save anything.
++  const finish = () => {
++    keep()
++    finished.current = true
++    onDone()
++  }
++
++  useEffect(() => {
++    const sign = () => clock.sign(now())
++    const seen = () => {
++      clock.setOnScreen(!document.hidden, now())
++      keep()
++    }
++    clock.setOnScreen(!document.hidden, now())
++    if (draft.open !== null) clock.openSection(draft.open, now())
++    for (const name of SIGNS) window.addEventListener(name, sign, { passive: true })
++    document.addEventListener('visibilitychange', seen)
++    window.addEventListener('pagehide', keep)
++    const ticking = setInterval(show, 250)
++    const saving = setInterval(keep, 3000)
++    return () => {
++      keep()
++      clearInterval(ticking)
++      clearInterval(saving)
++      for (const name of SIGNS) window.removeEventListener(name, sign)
++      document.removeEventListener('visibilitychange', seen)
++      window.removeEventListener('pagehide', keep)
++    }
++  }, [])
++
++  useLayoutEffect(() => {
++    if (move.current) bringUp(move.current.to, move.current.focus)
++    move.current = null
++  }, [open])
++
++  const openSection = (index: number, focus: boolean) => {
++    clock.openSection(index, now())
++    move.current = { to: index, focus }
++    setOpen(index)
++    show()
++  }
++  const toggle = (index: number) => {
++    if (index !== open) return openSection(index, false)
++    clock.closeSection(now())
++    setOpen(null)
++    show()
++  }
++
++  const total = sum(seconds)
++  const last = draft.sections.length - 1
++
++  return (
++    <>
++      <Top />
++      <main class="page reading">
++        <article class="sheet">
++          <h1 class="title" ref={heading} tabIndex={-1}>{draft.title}</h1>
++          <div class="rail">
++            <div class="slip live">
++              <div>
++                <p class="big" role="timer"><span class="if-room">You’ve spent </span>{together(sayTime(total))}<span class="if-room"> on&nbsp;this.</span></p>
++                <p class="small"><span class="if-room">It will take them </span><span class="if-tight">of </span>{together(sayEstimate(sum(words)))}</p>
++              </div>
++              <button type="button" class="button" onClick={finish}>See my result</button>
++              <p class="stopped" role="status">{state === 'running' ? '' : STOPPED[state]}</p>
++            </div>
++          </div>
++          <Sections
++            rows={draft.sections.map((section, i) => ({
++              ...section,
++              ink: i === open ? 'plain' : inkFor(seconds[i]!, words[i]!),
++              side: sideFor(seconds[i]!, words[i]!, true),
++              ticking: i === open,
++            }))}
++            isOpen={(i) => i === open}
++            onToggle={toggle}
++            after={(i) => i < last
++              ? <button type="button" class="next" onClick={() => openSection(i + 1, true)}>Next: {draft.sections[i + 1]!.heading}</button>
++              : <button type="button" class="next" onClick={finish}>That was the last one. See my result</button>}
++          />
++        </article>
++      </main>
++    </>
++  )
++}
+diff --git a/src/ui/Result.tsx b/src/ui/Result.tsx
+new file mode 100644
+index 0000000..e70dd48
+--- /dev/null
++++ b/src/ui/Result.tsx
+@@ -0,0 +1,162 @@
++/** Step 3: see your own result first, and cut what you didn't read. */
++import { useEffect, useState } from 'preact/hooks'
++import { ServerTrouble } from '../api.ts'
++import { keptOf, secondsOf, secondsUnconfirmed, send, wordsOf, type Draft, type SentItem } from '../draft.ts'
++import { cutFor, inksOf, sideFor, slipFor } from '../message.ts'
++import { Sections, Slip, Top, useArrive } from './parts.tsx'
++
++interface ResultProps {
++  draft: Draft
++  /** Our server hasn't answered yet, so there is no link to make. */
++  serverSilent: boolean
++  onChange(change: Partial<Draft>): void
++  onRetry(): void
++  onBack(): void
++  onSent(item: SentItem): void
++}
++
++/** Longer than this and we would rather leave the time out than keep the sender waiting. */
++const LONGEST_HOLD = 15
++const NOTE_LENGTH = 140
++
++const TROUBLE: Record<ServerTrouble['kind'], string> = {
++  unreachable: 'We couldn’t reach our server, so nothing was sent. Your read is saved in this browser.',
++  clock: 'Our server’s clock doesn’t agree with this time, so nothing was sent. You can leave the time out.',
++  gone: 'This one was already sent or deleted, so it can’t be sent again. Start again with a new read.',
++}
++
++const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
++
++export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent }: ResultProps) {
++  const heading = useArrive(`Your result: ${draft.title}`)
++  const words = wordsOf(draft)
++  const seconds = secondsOf(draft)
++  const plan = cutFor(words, seconds)
++  const inks = inksOf(words, seconds)
++
++  const [deciding, setDeciding] = useState(plan.cut > 0 && !draft.cut)
++  const [leaving, setLeaving] = useState(false)
++  const [sending, setSending] = useState(false)
++  const [problem, setProblem] = useState('')
++  const [unconfirmed] = useState(() => (draft.id ? secondsUnconfirmed(draft) > LONGEST_HOLD : false))
++
++  useEffect(() => {
++    if (unconfirmed && draft.timed) onChange({ timed: false })
++  }, [])
++
++  const kept = keptOf(draft)
++  const shown = leaving || !draft.cut ? draft.sections.map((_, i) => i) : kept
++  const slip = slipFor(
++    { words: kept.map((i) => words[i]!), seconds: draft.timed ? kept.map((i) => seconds[i]!) : null, cut: draft.cut ? plan.cut : 0 },
++    'You',
++  )
++
++  const cut = () => {
++    onChange({ cut: true })
++    setDeciding(false)
++    setLeaving(true)
++    setTimeout(() => setLeaving(false), calm() ? 0 : 600)
++  }
++  const putBack = () => {
++    onChange({ cut: false })
++    setDeciding(true)
++  }
++  const getLink = async () => {
++    setSending(true)
++    setProblem('')
++    try {
++      onSent(await send(draft))
++    } catch (error) {
++      setProblem(TROUBLE[error instanceof ServerTrouble ? error.kind : 'unreachable'])
++      setSending(false)
++    }
++  }
++
++  return (
++    <>
++      <Top><p>Only you can see this until you send it.</p></Top>
++      <main class="page">
++        <article class="sheet">
++          <h1 class="title" ref={heading} tabIndex={-1}>{draft.title}</h1>
++          <div class="rail"><div class="pinned">
++            <Slip text={slip} />
++            {deciding ? (
++              <div class="next-step">
++                {plan.kept.length > 0 ? (
++                  <>
++                    <button type="button" class="button wide-button" onClick={cut}>Cut what I didn’t read</button>
++                    <p>Leaves {plan.kept.length} of {words.length} sections. {plan.saves}</p>
++                    <button type="button" class="quiet" onClick={onBack}>Keep reading</button>
++                    <button type="button" class="quiet" onClick={() => setDeciding(false)}>Send all {words.length}</button>
++                  </>
++                ) : (
++                  <>
++                    <button type="button" class="button wide-button" onClick={onBack}>Keep reading</button>
++                    <p>No section was open long enough to keep, so there is nothing to cut down to.</p>
++                    <button type="button" class="quiet" onClick={() => setDeciding(false)}>Send it anyway</button>
++                  </>
++                )}
++              </div>
++            ) : (
++              <div class="next-step">
++                {draft.cut && (
++                  <p class="done" role="status">
++                    <strong>{plan.saves}</strong> <button type="button" class="quiet" onClick={putBack}>Put them back</button>
++                  </p>
++                )}
++                <label class="field">
++                  <span>Add one line in your own words</span>
++                  <input
++                    type="text"
++                    maxLength={NOTE_LENGTH}
++                    value={draft.note}
++                    onInput={(event) => onChange({ note: event.currentTarget.value })}
++                    aria-describedby="note-help"
++                  />
++                  <span class="help" id="note-help">You can skip this. They’ll see it as your words, for example “I wrote this by hand.”</span>
++                </label>
++                {unconfirmed ? (
++                  <p class="help">
++                    Our server heard about this read too late to confirm the time, so we leave it out. They will see that there is no time.
++                  </p>
++                ) : (
++                  <label class="check">
++                    <input type="checkbox" checked={!draft.timed} onChange={(event) => onChange({ timed: !event.currentTarget.checked })} />
++                    <span>
++                      Leave the time out
++                      <span class="help">For when we can’t time you fairly: you read it on paper, or had it read out loud.</span>
++                    </span>
++                  </label>
++                )}
++                {problem && <p class="problem" role="alert">{problem}</p>}
++                {draft.id ? (
++                  <button type="button" class="button wide-button" aria-disabled={sending} onClick={() => !sending && getLink()}>
++                    {sending ? 'Locking your document…' : 'Get the link'}
++                  </button>
++                ) : (
++                  <>
++                    <p class="problem" role="status">
++                      {serverSilent
++                        ? 'We can’t reach our server, so there is no link yet. Your read is saved in this browser.'
++                        : 'Waking up our server. This can take a few seconds.'}
++                    </p>
++                    {serverSilent && <button type="button" class="button wide-button" onClick={onRetry}>Try again</button>}
++                  </>
++                )}
++                <button type="button" class="quiet" onClick={onBack}>Keep reading</button>
++              </div>
++            )}
++          </div></div>
++          <Sections
++            rows={shown.map((i) => ({
++              ...draft.sections[i]!,
++              ink: draft.timed ? inks[i]! : 'plain',
++              side: draft.timed ? sideFor(seconds[i]!, words[i]!) : '',
++              leaving: leaving && !kept.includes(i),
++            }))}
++          />
++        </article>
++      </main>
++    </>
++  )
++}
+diff --git a/src/ui/Sent.tsx b/src/ui/Sent.tsx
+new file mode 100644
+index 0000000..0204311
+--- /dev/null
++++ b/src/ui/Sent.tsx
+@@ -0,0 +1,105 @@
++/** Step 4: the link. Also the list of links sent from this browser. */
++import { useRef, useState } from 'preact/hooks'
++import { deleteDocument } from '../api.ts'
++import { linkFor, type SentItem } from '../draft.ts'
++import { Top, useArrive } from './parts.tsx'
++
++function CopyLink({ item, main = false }: { item: SentItem; main?: boolean }) {
++  const [copied, setCopied] = useState(false)
++  const field = useRef<HTMLInputElement>(null)
++  const copy = async () => {
++    try {
++      await navigator.clipboard.writeText(linkFor(item))
++    } catch {
++      field.current?.select()
++      document.execCommand('copy')
++    }
++    setCopied(true)
++    setTimeout(() => setCopied(false), 2500)
++  }
++  return (
++    <>
++      {main && (
++        <input
++          ref={field} class="link" type="text" readOnly value={linkFor(item)} aria-label="Your link"
++          onFocus={(event) => event.currentTarget.select()}
++        />
++      )}
++      <button type="button" class={main ? 'button' : 'quiet'} onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
++      <span class="unseen" role="status">{copied ? 'Link copied' : ''}</span>
++    </>
++  )
++}
++
++function DeleteLink({ item, onDeleted }: { item: SentItem; onDeleted(item: SentItem): void }) {
++  const [step, setStep] = useState<'idle' | 'asking' | 'busy' | 'failed'>('idle')
++  const remove = async () => {
++    setStep('busy')
++    try {
++      await deleteDocument(item.id, item.secret)
++      onDeleted(item)
++    } catch {
++      setStep('failed')
++    }
++  }
++  if (step === 'idle') return <button type="button" class="quiet" onClick={() => setStep('asking')}>Delete it</button>
++  return (
++    <span class="sure" role="group" aria-label={`Delete ${item.title}`}>
++      <span role="status">
++        {step === 'failed' ? 'We couldn’t reach our server. It is not deleted.' : 'The link will stop working for everyone. This can’t be undone.'}
++      </span>
++      <button type="button" class="quiet" aria-disabled={step === 'busy'} onClick={() => step !== 'busy' && remove()}>
++        {step === 'busy' ? 'Deleting…' : step === 'failed' ? 'Try deleting again' : 'Delete for everyone'}
++      </button>
++      <button type="button" class="quiet" onClick={() => setStep('idle')}>Keep it</button>
++    </span>
++  )
++}
++
++export function Sent({ item, onDeleted, onHome }: { item: SentItem; onDeleted(item: SentItem): void; onHome(): void }) {
++  const heading = useArrive(`Your link: ${item.title}`)
++  const link = linkFor(item)
++  return (
++    <>
++      <Top />
++      <main class="page narrow">
++        <article class="sheet">
++          <h1 class="ready" ref={heading} tabIndex={-1}>Your link is ready.</h1>
++          <p>Send it to whoever has to read <strong>{item.title}</strong>.</p>
++          <div class="link-row">
++            <CopyLink item={item} main />
++            {'share' in navigator && (
++              <button type="button" class="quiet" onClick={() => void navigator.share({ title: item.title, url: link }).catch(() => {})}>Share</button>
++            )}
++          </div>
++          <p><a href={link} target="_blank" rel="noreferrer">See what they will see</a></p>
++          <h2>What happens now</h2>
++          <ul class="facts">
++            <li>Nobody can change the result any more, and that includes you.</li>
++            <li>Your text was locked in this browser before we saved it. The key is only in the link: whoever has the link can read it, and we can’t.</li>
++            <li>You can delete it here, from this browser. <DeleteLink item={item} onDeleted={onDeleted} /></li>
++          </ul>
++          <button type="button" class="quiet" onClick={onHome}>Send another document</button>
++        </article>
++      </main>
++    </>
++  )
++}
++
++const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
++
++export function SentList({ items, onDeleted }: { items: SentItem[]; onDeleted(item: SentItem): void }) {
++  return (
++    <section class="sheet sent-list" aria-labelledby="sent-title">
++      <h2 id="sent-title">Sent from this browser</h2>
++      <ul>
++        {items.map((item) => (
++          <li key={item.id}>
++            <p><a href={linkFor(item)} target="_blank" rel="noreferrer">{item.title}</a> <span class="help">{day.format(new Date(item.sentAt))}</span></p>
++            <p class="actions"><CopyLink item={item} /><DeleteLink item={item} onDeleted={onDeleted} /></p>
++          </li>
++        ))}
++      </ul>
++    </section>
++  )
++}
+diff --git a/src/ui/parts.tsx b/src/ui/parts.tsx
+new file mode 100644
+index 0000000..73a31d4
+--- /dev/null
++++ b/src/ui/parts.tsx
+@@ -0,0 +1,130 @@
++/** The pieces every screen is made of: the sheet's sections and the yellow slip. */
++import type { ComponentChildren } from 'preact'
++import { useEffect, useMemo, useRef } from 'preact/hooks'
++import type { SlipText } from '../message.ts'
++import type { Ink } from '../reading.ts'
++import { toBlocks, type Block } from '../split.ts'
++
++export function Top({ children }: { children?: ComponentChildren }) {
++  return (
++    <header class="top">
++      <a class="name" href="/">Did you read it?</a>
++      {children}
++    </header>
++  )
++}
++
++/** Moves the reader to the new screen's heading, so a keyboard or screen reader starts in the right place. */
++export function useArrive(title: string) {
++  const heading = useRef<HTMLHeadingElement>(null)
++  useEffect(() => {
++    document.title = title
++    heading.current?.focus({ preventScroll: true })
++  }, [])
++  return heading
++}
++
++export function Slip({ text, children }: { text: SlipText; children?: ComponentChildren }) {
++  return (
++    <div class="slip">
++      <p class="big">{text.spent}</p>
++      <p class="big">{text.takes}</p>
++      {text.opened && <p class="small">{text.opened}</p>}
++      {text.cut && <p class="small">{text.cut}</p>}
++      {children}
++    </div>
++  )
++}
++
++/** Bold and code inside a line. Everything else in a pasted text stays exactly what it is: text. */
++function Words({ text }: { text: string }) {
++  return (
++    <>
++      {text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).map((part) =>
++        /^\*\*.+\*\*$/.test(part) ? <strong>{part.slice(2, -2)}</strong>
++        : /^`.+`$/.test(part) ? <code>{part.slice(1, -1)}</code>
++        : part)}
++    </>
++  )
++}
++
++function BlockView({ block }: { block: Block }) {
++  switch (block.kind) {
++    case 'heading': return <h3><Words text={block.text} /></h3>
++    case 'paragraph': return <p><Words text={block.text} /></p>
++    case 'quote': return <blockquote><Words text={block.text} /></blockquote>
++    case 'code': return <pre tabIndex={0}><code>{block.text}</code></pre>
++    case 'list': {
++      const items = block.items.map((item) => <li><Words text={item} /></li>)
++      return block.from === null ? <ul>{items}</ul> : <ol start={block.from}>{items}</ol>
++    }
++    case 'table': {
++      const [head = [], ...rows] = block.rows
++      return (
++        <div class="wide" tabIndex={0} role="region" aria-label="Table">
++          <table>
++            <thead><tr>{head.map((cell) => <th scope="col"><Words text={cell} /></th>)}</tr></thead>
++            <tbody>{rows.map((row) => <tr>{row.map((cell) => <td><Words text={cell} /></td>)}</tr>)}</tbody>
++          </table>
++        </div>
++      )
++    }
++  }
++}
++
++function SectionText({ text }: { text: string }) {
++  const blocks = useMemo(() => toBlocks(text), [text])
++  return <div class="text">{blocks.map((block) => <BlockView block={block} />)}</div>
++}
++
++export interface Row {
++  heading: string
++  text: string
++  ink: Ink | 'plain'
++  /** What stands at the end of the line: a time, or "Never opened". */
++  side: string
++  /** The time is ticking, so a screen reader shouldn't read every change. */
++  ticking?: boolean
++  /** Being cut right now. */
++  leaving?: boolean
++}
++
++interface SectionsProps {
++  rows: Row[]
++  isOpen?: (index: number) => boolean
++  onToggle?: (index: number) => void
++  after?: (index: number) => ComponentChildren
++}
++
++export function Sections({ rows, isOpen, onToggle, after }: SectionsProps) {
++  return (
++    <ol class="sections" role="list">
++      {rows.map((row, i) => {
++        const open = isOpen?.(i) ?? false
++        const line = (
++          <>
++            <span class="heading">{row.heading}</span>
++            {row.side && <span class="side" aria-hidden={row.ticking ? 'true' : undefined}>{row.side}</span>}
++          </>
++        )
++        return (
++          <li key={i} class={`${row.ink}${open ? ' open' : ''}${row.leaving ? ' leaving' : ''}`}>
++            <h2>
++              {onToggle
++                ? <button type="button" id={`section-${i}`} class="line" aria-expanded={open} onClick={() => onToggle(i)}>{line}</button>
++                : <span class="line">{line}</span>}
++            </h2>
++            {open && <div class="inside"><SectionText text={row.text} />{after?.(i)}</div>}
++          </li>
++        )
++      })}
++    </ol>
++  )
++}
++
++/** Puts a section's line at the top of the screen. Needed because closing a long section above moves everything. */
++export function bringUp(index: number, focus: boolean): void {
++  const line = document.getElementById(`section-${index}`)
++  if (focus) line?.focus({ preventScroll: true })
++  line?.scrollIntoView({ block: 'start' })
++}

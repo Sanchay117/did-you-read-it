@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import {
   loadDraft, loadSent, newDraft, noteStart, saveDraft, saveSent, type Draft, type SentItem,
 } from '../draft.ts'
+import type { CodeExtra } from '../change.ts'
 import type { SplitDocument } from '../split.ts'
 import { Home } from '../ui/Home.tsx'
 import { Read } from '../ui/Read.tsx'
@@ -11,7 +12,7 @@ import { Result } from '../ui/Result.tsx'
 import { Sent } from '../ui/Sent.tsx'
 import '../styles.css'
 
-type Step = 'home' | 'sample' | 'read' | 'result' | 'sent'
+type Step = 'home' | 'sample' | 'sample-code' | 'read' | 'result' | 'sent'
 
 function App() {
   const [draft, setDraft] = useState<Draft | null>(loadDraft)
@@ -69,8 +70,8 @@ function App() {
     }
   }, [])
 
-  const start = (document: SplitDocument, sample: boolean) => {
-    replaceDraft(newDraft(document, sample))
+  const start = (document: SplitDocument, sample: boolean, code?: CodeExtra) => {
+    replaceDraft(newDraft(document, sample, code))
     void tellServer()
     go('read')
   }
@@ -113,7 +114,7 @@ function App() {
     <Home
       draft={draft}
       sent={sent}
-      withSample={step === 'sample'}
+      withSample={step === 'sample' ? 'document' : step === 'sample-code' ? 'code' : null}
       onStart={start}
       onContinue={() => go('read')}
       onThrowAway={() => replaceDraft(null)}
