@@ -1,0 +1,24 @@
+{
+  "name": "did-you-read-it",
+  "deploy": {
+    "install": "npm ci",
+    "build": "npm run build",
+    "output_directory": "dist"
+  },
+  "routes": {
+    "/example": { "to": "/example.html" },
+    "/r": { "to": "/r.html" }
+  },
+  "backend": {
+    // Nobody signs in here, so sign-up stays off.
+    // Who may touch a document is decided in migrations/, by a secret in the sender's browser.
+    "auth": {
+      "appName": "Did you read it?",
+      "emailAndPassword": { "enabled": false }
+    }
+  },
+  "env": {
+    "production": {},
+    "preview": {}
+  }
+}

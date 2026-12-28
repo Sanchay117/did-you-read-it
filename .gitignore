@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# This machine only
+/amplify.local.json
+.secrets/
+.amplify/
+.env*
+
+# Working files from tests and design checks
+.taste-skill/
+test-results/
+playwright-report/
