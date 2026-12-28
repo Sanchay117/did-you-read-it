@@ -1,0 +1,78 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, test } from 'vitest'
+import { EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE } from '../src/example.ts'
+import { cutFor, inksOf, sideFor, slipFor, sum } from '../src/message.ts'
+import { splitDocument, wordsIn } from '../src/split.ts'
+
+const plain = (text: string) => text.replaceAll('\u00a0', ' ')
+const sample = splitDocument(readFileSync('src/sample.md', 'utf8'))
+const words = sample.sections.map(wordsIn)
+const seconds = EXAMPLE_SECTIONS.map((section) => section.seconds)
+
+describe('the 38-second example is true to our own rules', () => {
+  test('the first screen shows the same thing as the example page', () => {
+    expect(sample.title).toBe(EXAMPLE_TITLE)
+    expect(sample.sections.map((section) => section.heading)).toEqual(EXAMPLE_SECTIONS.map((section) => section.heading))
+    expect(slipFor({ words, seconds, cut: 0 }, 'They')).toEqual(EXAMPLE_SLIP)
+    expect(sum(seconds)).toBe(38)
+  })
+
+  test('the three opened sections were open long enough, and the other eleven never', () => {
+    const inks = inksOf(words, seconds)
+    expect(inks.filter((ink) => ink === 'enough')).toHaveLength(3)
+    expect(inks.filter((ink) => ink === 'never')).toHaveLength(11)
+  })
+
+  test('cutting leaves three sections and saves the reader 20 minutes', () => {
+    const plan = cutFor(words, seconds)
+    expect(plan.kept).toEqual([0, 7, 13])
+    expect(plain(plan.saves)).toBe('Saves them about 20 minutes.')
+    const kept = slipFor({ words: plan.kept.map((i) => words[i]!), seconds: plan.kept.map((i) => seconds[i]!), cut: plan.cut }, 'They')
+    expect(plain(Object.values(kept).join(' '))).toBe(
+      'They spent 38 seconds on this. It will take you about 2 minutes. All 3 sections were open long enough to read. They cut 11 sections before sending.',
+    )
+  })
+})
+
+describe('we only say what we know', () => {
+  const opened = (list: number[]) => plain(slipFor({ words: list.map(() => 400), seconds: list, cut: 0 }, 'They').opened)
+  test.each([
+    [[60], 'It was open long enough to read.'],
+    [[3], 'It was open only briefly.'],
+    [[0], 'It was never opened.'],
+    [[60, 60], 'Both sections were open long enough to read.'],
+    [[0, 0], 'Neither section was opened.'],
+    [[3, 3], 'Both sections were open only briefly.'],
+    [[0, 3], '1 of 2 sections was never opened. The other one was open only briefly.'],
+    [[60, 60, 60], 'All 3 sections were open long enough to read.'],
+    [[0, 0, 0], 'None of the 3 sections were opened.'],
+    [[60, 3, 60], 'All 3 sections were opened, 1 of them only briefly.'],
+    [[0, 3, 60], '1 of 3 sections was never opened. 1 more was open only briefly.'],
+    [[0, 0, 3, 3, 60], '2 of 5 sections were never opened. 2 more were open only briefly.'],
+    [[0, 0, 3, 3], '2 of 4 sections were never opened. The other 2 were open only briefly.'],
+  ])('%j', (list, sentence) => {
+    expect(opened(list)).toBe(sentence)
+  })
+
+  test('never a word about reading or understanding in what we claim', () => {
+    for (const by of ['You', 'They'] as const) {
+      for (const list of [[0, 0, 0], [3, 0, 60], [60, 60, 60]]) {
+        const all = Object.values(slipFor({ words: [400, 400, 400], seconds: list, cut: 1 }, by)).join(' ')
+        expect(all).not.toMatch(/didn.t|did not|understood|skimmed|only read/i)
+      }
+    }
+  })
+
+  test('with the time left out there is no number and no hint', () => {
+    const slip = slipFor({ words, seconds: null, cut: 0 }, 'They')
+    expect(plain(slip.spent)).toBe('No time is shown here.')
+    expect(slip.opened).toBe('')
+  })
+})
+
+test('what stands at the end of a line', () => {
+  expect(plain(sideFor(0, 400))).toBe('Never opened')
+  expect(plain(sideFor(0, 400, true))).toBe('Not opened yet')
+  expect(plain(sideFor(3, 402))).toBe('3 seconds for 402 words')
+  expect(plain(sideFor(130, 402))).toBe('2 min 10 sec')
+})

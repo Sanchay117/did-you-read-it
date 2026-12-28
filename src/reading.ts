@@ -57,17 +57,28 @@ export function sayTime(seconds: number): string {
   return rest ? `${count(Math.floor(minutes / 60), 'hour')} ${count(rest, 'minute')}` : count(minutes / 60, 'hour')
 }
 
-/** Whole minutes an average reader needs. At least 1. */
-export function readerMinutes(words: number): number {
-  return Math.max(1, Math.round(words / AVERAGE_SPEED))
+/** The same, short enough to sit at the end of a line. */
+export function sayTimeShort(seconds: number): string {
+  const whole = Math.floor(seconds)
+  if (whole < 60) return count(whole, 'second')
+  const rest = whole % 60
+  return rest ? `${Math.floor(whole / 60)} min ${rest} sec` : `${whole / 60} min`
 }
 
-/** Time we expect, which is an estimate, so it says "about". */
-export function sayEstimate(words: number): string {
-  if (words / AVERAGE_SPEED < 0.75) return 'less than a minute'
-  const minutes = readerMinutes(words)
+/** Whole minutes an average reader needs. 0 means less than one. */
+export function readerMinutes(words: number): number {
+  const minutes = words / AVERAGE_SPEED
+  return minutes < 0.75 ? 0 : Math.max(1, Math.round(minutes))
+}
+
+/** An estimate, so it says "about". */
+export function sayMinutes(minutes: number): string {
+  if (minutes < 1) return 'less than a minute'
   if (minutes < 60) return `about ${count(minutes, 'minute')}`
   const rest = Math.round((minutes % 60) / 5) * 5
   const hours = Math.floor(minutes / 60) + (rest === 60 ? 1 : 0)
   return rest && rest < 60 ? `about ${count(hours, 'hour')} ${count(rest, 'minute')}` : `about ${count(hours, 'hour')}`
 }
+
+/** How long an average reader needs for this many words. */
+export const sayEstimate = (words: number) => sayMinutes(readerMinutes(words))

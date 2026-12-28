@@ -1,0 +1,85 @@
+/**
+ * Every sentence we say about a read, in one place.
+ *
+ * The rule for all of them: only say what we know. We know which sections were
+ * open and for how long. We don't know if anyone read or understood them.
+ */
+import { inkFor, readerMinutes, sayEstimate, sayMinutes, sayTime, sayTimeShort, type Ink } from './reading.ts'
+
+export interface Facts {
+  /** Words in each section that is shown. */
+  words: number[]
+  /** Seconds on each of them, or null when the sender left the time out. */
+  seconds: number[] | null
+  /** How many sections were cut before sending. */
+  cut: number
+}
+
+export interface SlipText {
+  spent: string
+  takes: string
+  opened: string
+  cut: string
+}
+
+export const sum = (list: number[]) => list.reduce((a, b) => a + b, 0)
+
+/** Keeps a number and its unit on one line. */
+export const together = (text: string) => text.replace(/(\d) (?=\p{L})/gu, '$1\u00a0')
+
+export const inksOf = (words: number[], seconds: number[]): Ink[] =>
+  words.map((count, i) => inkFor(seconds[i] ?? 0, count))
+
+function sayOpened(inks: Ink[]): string {
+  const all = inks.length
+  const never = inks.filter((ink) => ink === 'never').length
+  const brief = inks.filter((ink) => ink === 'brief').length
+  if (all === 1) {
+    return never ? 'It was never opened.' : brief ? 'It was open only briefly.' : 'It was open long enough to read.'
+  }
+  const every = all === 2 ? 'Both sections' : `All ${all} sections`
+  if (never === all) return all === 2 ? 'Neither section was opened.' : `None of the ${all} sections were opened.`
+  if (never) {
+    const rest = never + brief < all ? `${brief} more` : brief === 1 ? 'The other one' : `The other ${brief}`
+    const more = brief ? ` ${rest} ${brief === 1 ? 'was' : 'were'} open only briefly.` : ''
+    return `${never} of ${all} sections ${never === 1 ? 'was' : 'were'} never opened.${more}`
+  }
+  if (brief === all) return `${every} were open only briefly.`
+  if (brief) return `${every} were opened, ${brief} of them only briefly.`
+  return `${every} were open long enough to read.`
+}
+
+/** The words on the yellow slip. The sender reads "You", the reader reads "They", and the facts are the same. */
+export function slipFor({ words, seconds, cut }: Facts, by: 'You' | 'They'): SlipText {
+  const cutText = `${by} cut ${cut} section${cut === 1 ? '' : 's'} before sending.`
+  return {
+    spent: seconds
+      ? together(`${by} spent ${sayTime(sum(seconds))} on\u00a0this.`)
+      : by === 'You' ? 'No time will be shown.' : 'No time is shown here.',
+    takes: together(`It will take ${by === 'You' ? 'them' : 'you'} ${sayEstimate(sum(words))}.`),
+    opened: seconds ? together(sayOpened(inksOf(words, seconds))) : '',
+    cut: cut ? together(by === 'You' ? cutText.replace(' before sending', '') : cutText) : '',
+  }
+}
+
+/** What stands at the end of a section's line. */
+export function sideFor(seconds: number, words: number, yet = false): string {
+  const ink = inkFor(seconds, words)
+  if (ink === 'never') return yet ? 'Not opened yet' : 'Never opened'
+  const time = sayTimeShort(seconds)
+  return together(ink === 'brief' && !yet ? `${time} for ${words} words` : time)
+}
+
+/** What "Cut what I didn't read" would do, before anyone presses it. */
+export function cutFor(words: number[], seconds: number[]) {
+  const inks = inksOf(words, seconds)
+  const kept = inks.flatMap((ink, i) => (ink === 'enough' ? [i] : []))
+  const saved = readerMinutes(sum(words)) - readerMinutes(sum(kept.map((i) => words[i]!)))
+  return {
+    kept,
+    cut: words.length - kept.length,
+    never: inks.filter((ink) => ink === 'never').length,
+    brief: inks.filter((ink) => ink === 'brief').length,
+    saves: together(`Saves them ${sayMinutes(saved)}.`),
+  }
+}
