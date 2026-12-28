@@ -5,15 +5,18 @@
  * which browsers don't send to any server. From that one key we make two: one that
  * locks the text, and one that makes a fingerprint of each section.
  */
+import { checkAside, type Aside, type CodeExtra } from './change.ts'
 import type { Section } from './split.ts'
 
 export interface SealedDocument {
   title: string
   /** One line from the sender, in their own words. */
   note: string
-  /** True when it is the sample document we wrote, so the reader is told. */
+  /** True when it is one of our own examples, so the reader is told. */
   sample: boolean
   sections: Section[]
+  /** Only there when it is a code change. */
+  code?: CodeExtra
 }
 
 const utf8 = new TextEncoder()
@@ -67,18 +70,23 @@ export async function unlock(key: string, id: string, body: string): Promise<Sea
   const lockKey = await crypto.subtle.importKey('raw', await derive(key, 'text'), 'AES-GCM', false, ['decrypt'])
   const all = fromText(body)
   const plain = await crypto.subtle.decrypt(lockFor(id, all.slice(0, 12)), lockKey, all.slice(12))
-  const { title, note, sample, sections } = JSON.parse(new TextDecoder().decode(plain))
-  return { title, note, sample, sections }
+  const { title, note, sample, sections, code } = JSON.parse(new TextDecoder().decode(plain))
+  return { title, note, sample, sections, ...(code && { code: { aside: checkAside(code.aside), tell: code.tell === true } }) }
 }
 
-/** One short fingerprint per section. The same text and key always give the same one. */
-export async function fingerprints(key: string, sections: Section[]): Promise<string[]> {
+/**
+ * One short fingerprint per section. The same text and key always give the same one.
+ *
+ * For a code change, the list of files that aren't counted is part of every fingerprint.
+ * So a file can't be moved to that list after the reading has started.
+ */
+export async function fingerprints(key: string, sections: Section[], aside?: Aside[]): Promise<string[]> {
   const printKey = await crypto.subtle.importKey(
     'raw', await derive(key, 'sections'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
   )
   return Promise.all(
     sections.map(async ({ heading, text }) => {
-      const full = await crypto.subtle.sign('HMAC', printKey, utf8.encode(JSON.stringify([heading, text])))
+      const full = await crypto.subtle.sign('HMAC', printKey, utf8.encode(JSON.stringify([heading, text, ...(aside ? [aside] : [])])))
       return toText(new Uint8Array(full, 0, 16))
     }),
   )

@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE } from '../src/example.ts'
-import { cutFor, inksOf, sideFor, slipFor, sum } from '../src/message.ts'
+import type { Aside, Why } from '../src/change.ts'
+import {
+  between, codeSideFor, codeSlipFor, cutFor, inksOf, noteFor, pasteFor, sayAside, sayTrouble, sideFor, slipFor, sum,
+} from '../src/message.ts'
 import { splitDocument, wordsIn } from '../src/split.ts'
 
 const plain = (text: string) => text.replaceAll('\u00a0', ' ')
@@ -75,4 +78,84 @@ test('what stands at the end of a line', () => {
   expect(plain(sideFor(0, 400, true))).toBe('Not opened yet')
   expect(plain(sideFor(3, 402))).toBe('3 seconds for 402 words')
   expect(plain(sideFor(130, 402))).toBe('2 min 10 sec')
+})
+
+describe('a code change', () => {
+  const slip = (lines: number[], seconds: number[] | null, aside = 0, cut = 0, by: 'You' | 'They' = 'They') =>
+    plain(Object.values(codeSlipFor({ lines, seconds, aside, cut }, by)).filter(Boolean).join(' '))
+
+  test('says the time, the size and the files that were never opened', () => {
+    const lines = [500, 402, 398, 300, ...Array<number>(19).fill(0)]
+    expect(slip(lines, [20, 2, 10, 6, ...Array<number>(19).fill(0)])).toBe(
+      'They spent 38 seconds on this. 1,600 lines changed in 23 files. 19 of 23 files were never opened.',
+    )
+    expect(slip([1], [4], 1, 0, 'You')).toBe('You spent 4 seconds on this. 1 line changed in 1 file. It was opened. 1 more file isn’t counted.')
+    expect(slip([5, 5], null, 3)).toBe('No time is shown here. 10 lines changed in 2 files. 3 more files aren’t counted.')
+    expect(slip([5, 5], [1, 1], 0, 2)).toBe('They spent 2 seconds on this. 10 lines changed in 2 files. Both files were opened. They left 2 files out.')
+  })
+
+  test.each([
+    [[0], 'It was never opened.'],
+    [[9], 'It was opened.'],
+    [[0, 0], 'Neither file was opened.'],
+    [[9, 0], '1 of 2 files was never opened.'],
+    [[9, 9], 'Both files were opened.'],
+    [[0, 0, 0], 'None of the 3 files were opened.'],
+    [[9, 0, 0], '2 of 3 files were never opened.'],
+    [[1, 1, 1], 'All 3 files were opened.'],
+  ])('%j', (seconds, sentence) => {
+    expect(plain(codeSlipFor({ lines: seconds.map(() => 9), seconds, aside: 0, cut: 0 }, 'They').opened)).toBe(sentence)
+  })
+
+  test('a file’s line has the two facts, and no opinion about them', () => {
+    expect(plain(codeSideFor(2, 402))).toBe('2 seconds for 402 lines')
+    expect(plain(codeSideFor(130, 1))).toBe('2 min 10 sec for 1 line')
+    expect(plain(codeSideFor(0, 402))).toBe('Never opened')
+    expect(plain(codeSideFor(0, 402, true))).toBe('Not opened yet')
+    expect(plain(codeSideFor(2, 402, true))).toBe('2 seconds')
+  })
+
+  test('no minutes needed, no "long enough", and nothing about reading, anywhere', () => {
+    for (const seconds of [[0, 0, 0], [1, 0, 900], [900, 900, 900], null]) {
+      for (const by of ['You', 'They'] as const) {
+        const all = slip([400, 1, 9000], seconds, 2, 0, by) + (seconds ?? []).map((s) => codeSideFor(s, 400)).join(' ')
+        expect(all).not.toMatch(/enough|briefly|will take|about|\bread\b|understood|skimmed/i)
+      }
+    }
+  })
+
+  test('the sender’s note names the files', () => {
+    const note = (names: string[]) => {
+      const { before, after, below } = noteFor(names.length)
+      return plain(before + (below ? '...' : names.map((name, i) => between(i, names.length) + name).join('')) + after)
+    }
+    expect(note(['pay.ts'])).toBe('I never opened pay.ts. Please look closely at it.')
+    expect(note(['payments.ts', 'auth.ts'])).toBe('I never opened payments.ts and auth.ts. Please look closely at these.')
+    expect(note(['a.ts', 'b.ts', 'c.ts'])).toBe('I never opened a.ts, b.ts and c.ts. Please look closely at these.')
+    expect(note(['a', 'b', 'c', 'd'])).toBe('I never opened these 4 files. Please look closely at them:...')
+  })
+
+  test('to paste in a pull request: the note, the sender’s own line, and then the link', () => {
+    expect(pasteFor(['payments.ts', 'auth.ts'], 'I read this in my editor.', true)).toBe(
+      'I never opened `payments.ts` and `auth.ts`. Please look closely at these.\n\nI read this in my editor.\n\nHow long I had each file open: ',
+    )
+    expect(pasteFor(['a.ts', 'b.ts', 'c`.ts', 'd.ts'], '', true)).toBe(
+      'I never opened these 4 files. Please look closely at them:\n\n- `a.ts`\n- `b.ts`\n- `` c`.ts ``\n- `d.ts`\n\nHow long I had each file open: ',
+    )
+    expect(pasteFor([], 'Read on paper.', false)).toBe('Read on paper.\n\nThe change: ')
+  })
+
+  test('the files that aren’t counted', () => {
+    const file = (why: Why): Aside => ({ path: 'x', why, added: 1, removed: 1 })
+    expect(plain(sayAside([file('image'), file('lock'), file('image')]))).toBe('1 lock file and 2 images')
+    expect(plain(sayAside([file('deleted'), file('built'), file('renamed'), file('renamed')]))).toBe('1 built file, 1 deleted file and 2 files that were only renamed')
+  })
+
+  test('what is wrong comes with the limit and a way out', () => {
+    expect(plain(sayTrouble({ trouble: 'files', count: 81 }))).toMatch(/^That is 81 files\. We take up to 80,/)
+    expect(plain(sayTrouble({ trouble: 'size', bytes: 1_234_567 }))).toMatch(/^That is 1,235 KB of code\. We take up to 500 KB,/)
+    expect(plain(sayTrouble({ trouble: 'broken', path: 'src/pay.ts' }))).toBe('Part of this change is missing or damaged, in src/pay.ts. Copy all of it again.')
+    expect(plain(sayTrouble({ trouble: 'broken', path: '' }))).toBe('Part of this change is missing or damaged. Copy all of it again.')
+    expect(plain(sayTrouble({ trouble: 'nothing', aside: [{ path: 'yarn.lock', why: 'lock', added: 9, removed: 0 }] }))).toBe('There is nothing here to go through, only 1 lock file.')
+  })
 })

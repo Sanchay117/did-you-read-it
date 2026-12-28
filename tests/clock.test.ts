@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { ReadingClock, stillLimit } from '../src/clock.ts'
+import { ReadingClock, stillLimit, stillLimitForCode } from '../src/clock.ts'
 import { AVERAGE_SPEED, countWords, inkFor, sayEstimate, sayTime } from '../src/reading.ts'
 
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0)
@@ -116,6 +116,29 @@ describe('when the clock stops', () => {
   test('the limit is never under half a minute', () => {
     expect(stillLimit(0)).toBe(30_000)
     expect(stillLimit(400)).toBe(210_000)
+  })
+})
+
+describe('a code change gets more time without movement', () => {
+  const MINUTE = 60_000
+
+  test('5 minutes for a short file, up to 10 for a long one, and never less than a document gets', () => {
+    expect(stillLimitForCode(0)).toBe(5 * MINUTE)
+    expect(stillLimitForCode(400)).toBe(5 * MINUTE)
+    expect(stillLimitForCode(900)).toBe(stillLimit(900))
+    expect(stillLimitForCode(50_000)).toBe(10 * MINUTE)
+    for (let words = 0; words < 1100; words += 50) expect(stillLimitForCode(words)).toBeGreaterThanOrEqual(stillLimit(words))
+  })
+
+  test('staring at ten lines for 4 minutes counts, and a forgotten tab adds 5 minutes and no more', () => {
+    const clock = new ReadingClock([60], undefined, stillLimitForCode)
+    clock.openSection(0, 0)
+    let now = pass(clock, 0, 240)
+    expect(clock.state(now)).toBe('running')
+    expect(clock.seconds()).toEqual([240])
+    now = pass(clock, now, 3600)
+    expect(clock.state(now)).toBe('still')
+    expect(clock.seconds()).toEqual([300])
   })
 })
 

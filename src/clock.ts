@@ -20,6 +20,24 @@ export function stillLimit(words: number): number {
   return Math.max(30, (words / SLOW_SPEED) * 60 + 10) * 1000
 }
 
+const MINUTE = 60_000
+
+/**
+ * The same for a file of code: 5 minutes, and up to 10 for a long file.
+ *
+ * People stare at code. A laptop shows about 35 lines of it here, and reviewers start
+ * to miss things when they go faster than 500 lines an hour, so one careful screen
+ * takes more than 4 minutes without touching anything. (SmartBear's study at Cisco:
+ * https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/)
+ *
+ * A long file gets the time of a slow reader, because someone who has it read out loud
+ * gives no sign either. It stops at 10 minutes, so a forgotten tab can't add more than
+ * that. We found no study on sitting still over code, so these numbers are our choice.
+ */
+export function stillLimitForCode(words: number): number {
+  return Math.min(Math.max(stillLimit(words), 5 * MINUTE), 10 * MINUTE)
+}
+
 /** If the computer sleeps, the next tick comes late. A late tick never counts for more than this. */
 const LONGEST_TICK = 2000
 
@@ -33,7 +51,7 @@ export class ReadingClock {
   private lastSign = 0
   private lastTick = 0
 
-  constructor(private readonly words: number[], spent?: number[]) {
+  constructor(private readonly words: number[], spent?: number[], private readonly limitFor = stillLimit) {
     this.spent = words.map((_, i) => spent?.[i] ?? 0)
   }
 
@@ -67,13 +85,13 @@ export class ReadingClock {
   state(now: number): ClockState {
     if (this.open === null) return 'closed'
     if (!this.onScreen) return 'away'
-    return now - this.lastSign < stillLimit(this.words[this.open] ?? 0) ? 'running' : 'still'
+    return now - this.lastSign < this.limitFor(this.words[this.open] ?? 0) ? 'running' : 'still'
   }
 
   /** Call this often. Adds the time since the last call, if any of it counts. */
   tick(now: number): void {
     const since = now - this.lastTick
-    const countsUntil = this.open === null ? 0 : this.lastSign + stillLimit(this.words[this.open] ?? 0)
+    const countsUntil = this.open === null ? 0 : this.lastSign + this.limitFor(this.words[this.open] ?? 0)
     if (this.open !== null && this.onScreen && since > 0 && this.lastTick < countsUntil) {
       const counted = Math.min(since, LONGEST_TICK, countsUntil - this.lastTick)
       this.spent[this.open] = (this.spent[this.open] ?? 0) + counted

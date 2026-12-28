@@ -1,9 +1,11 @@
 /**
- * Every sentence we say about a read, in one place.
+ * Every sentence we say about a read, in one place. Documents first, code changes below.
  *
  * The rule for all of them: only say what we know. We know which sections were
  * open and for how long. We don't know if anyone read or understood them.
  */
+import { MOST_BYTES, MOST_FILES, type Aside, type Trouble, type Why } from './change.ts'
+import { visible } from './hidden.ts'
 import { inkFor, readerMinutes, sayEstimate, sayMinutes, sayTime, sayTimeShort, type Ink } from './reading.ts'
 
 export interface Facts {
@@ -17,8 +19,10 @@ export interface Facts {
 
 export interface SlipText {
   spent: string
+  /** How long it will take the reader, or how big a code change is. */
   takes: string
   opened: string
+  /** What was cut, or which files aren't counted. */
   cut: string
 }
 
@@ -49,13 +53,16 @@ function sayOpened(inks: Ink[]): string {
   return `${every} were open long enough to read.`
 }
 
+function saySpent(seconds: number[] | null, by: 'You' | 'They'): string {
+  if (seconds) return together(`${by} spent ${sayTime(sum(seconds))} on\u00a0this.`)
+  return by === 'You' ? 'No time will be shown.' : 'No time is shown here.'
+}
+
 /** The words on the yellow slip. The sender reads "You", the reader reads "They", and the facts are the same. */
 export function slipFor({ words, seconds, cut }: Facts, by: 'You' | 'They'): SlipText {
   const cutText = `${by} cut ${cut} section${cut === 1 ? '' : 's'} before sending.`
   return {
-    spent: seconds
-      ? together(`${by} spent ${sayTime(sum(seconds))} on\u00a0this.`)
-      : by === 'You' ? 'No time will be shown.' : 'No time is shown here.',
+    spent: saySpent(seconds, by),
     takes: together(`It will take ${by === 'You' ? 'them' : 'you'} ${sayEstimate(sum(words))}.`),
     opened: seconds ? together(sayOpened(inksOf(words, seconds))) : '',
     cut: cut ? together(by === 'You' ? cutText.replace(' before sending', '') : cutText) : '',
@@ -81,5 +88,109 @@ export function cutFor(words: number[], seconds: number[]) {
     never: inks.filter((ink) => ink === 'never').length,
     brief: inks.filter((ink) => ink === 'brief').length,
     saves: together(`Saves them ${sayMinutes(saved)}.`),
+  }
+}
+
+// A code change ------------------------------------------------------------------------
+//
+// Lines and files, never minutes: our reading speeds come from a study of ordinary text.
+// And never "long enough to read", because we know of no study that says what that is for code.
+
+export interface CodeFacts {
+  /** Lines added plus lines removed, for each file that counts. */
+  lines: number[]
+  /** Seconds on each of them, or null when the sender left the time out. */
+  seconds: number[] | null
+  /** How many files are in the separate list. */
+  aside: number
+  /** Files that were there at the start and are gone now. The app has no button for that. */
+  cut: number
+}
+
+const count = (n: number, thing: string) => `${n.toLocaleString('en')} ${thing}${n === 1 ? '' : 's'}`
+
+/** What stands before a part of a list, to get "a, b and c". */
+export const between = (i: number, all: number) => (i === 0 ? '' : i === all - 1 ? ' and ' : ', ')
+const listed = (parts: string[]) => parts.map((part, i) => between(i, parts.length) + part).join('')
+
+/** "1,707 lines in 17 files" */
+export const sayCode = (lines: number[]) => together(`${count(sum(lines), 'line')} in ${count(lines.length, 'file')}`)
+export const sayNotCounted = (files: number) => together(`${count(files, 'more file')} ${files === 1 ? 'isn’t' : 'aren’t'} counted`)
+
+function sayFilesOpened(seconds: number[]): string {
+  const all = seconds.length
+  const never = seconds.filter((s) => s <= 0).length
+  if (all === 1) return never ? 'It was never opened.' : 'It was opened.'
+  if (never === all) return all === 2 ? 'Neither file was opened.' : `None of the ${all} files were opened.`
+  if (never) return `${never} of ${all} files ${never === 1 ? 'was' : 'were'} never opened.`
+  return all === 2 ? 'Both files were opened.' : `All ${all} files were opened.`
+}
+
+export function codeSlipFor({ lines, seconds, aside, cut }: CodeFacts, by: 'You' | 'They'): SlipText {
+  return {
+    spent: saySpent(seconds, by),
+    takes: together(`${count(sum(lines), 'line')} changed in ${count(lines.length, 'file')}.`),
+    opened: seconds ? together(sayFilesOpened(seconds)) : '',
+    cut: [cut ? together(`${by} left ${count(cut, 'file')} out.`) : '', aside ? `${sayNotCounted(aside)}.` : ''].filter(Boolean).join(' '),
+  }
+}
+
+/** What stands at the end of a file's line. Just the two facts, and what they mean is up to the reader. */
+export function codeSideFor(seconds: number, lines: number, yet = false): string {
+  if (seconds <= 0) return yet ? 'Not opened yet' : 'Never opened'
+  return together(yet ? sayTimeShort(seconds) : `${sayTimeShort(seconds)} for ${count(lines, 'line')}`)
+}
+
+/** Why a file isn't counted: behind its name, and in a list of how many. */
+export const REASONS: Record<Why, [label: string, one: string, many: string]> = {
+  lock: ['Lock file', 'lock file', 'lock files'],
+  built: ['Built file', 'built file', 'built files'],
+  image: ['Image', 'image', 'images'],
+  binary: ['Not text', 'file that isn’t text', 'files that aren’t text'],
+  deleted: ['Deleted', 'deleted file', 'deleted files'],
+  renamed: ['Only renamed', 'file that was only renamed', 'files that were only renamed'],
+  copied: ['Only copied', 'file that was only copied', 'files that were only copied'],
+  mode: ['Only its permissions changed', 'file with only new permissions', 'files with only new permissions'],
+  empty: ['Empty', 'empty file', 'empty files'],
+}
+
+/** "1 lock file and 2 images" */
+export function sayAside(aside: Aside[]): string {
+  return listed(
+    Object.entries(REASONS).flatMap(([why, [, one, many]]) => {
+      const n = aside.filter((file) => file.why === why).length
+      return n ? [`${n}\u00a0${n === 1 ? one : many}`] : []
+    }),
+  )
+}
+
+/**
+ * The sender's note about files they never opened. It stands for a list of names, which
+ * goes inside the sentence, or below it when there are more than three.
+ */
+export function noteFor(files: number): { before: string; after: string; below: boolean } {
+  if (files === 1) return { before: 'I never opened ', after: '. Please look closely at it.', below: false }
+  if (files <= 3) return { before: 'I never opened ', after: '. Please look closely at these.', below: false }
+  return { before: together(`I never opened these ${files} files. Please look closely at them:`), after: '', below: true }
+}
+
+/** The note and the sender's own line, to paste in a pull request. The link comes right behind it. */
+export function pasteFor(names: string[], own: string, timed: boolean): string {
+  const { before, after, below } = noteFor(names.length)
+  const quoted = names.map((name) => (name.includes('`') ? `\`\` ${name} \`\`` : `\`${name}\``))
+  const note = below ? `${before}\n\n${quoted.map((name) => `- ${name}`).join('\n')}` : before + listed(quoted) + after
+  return [names.length ? note : '', own, timed ? 'How long I had each file open: ' : 'The change: '].filter(Boolean).join('\n\n').replaceAll('\u00a0', ' ')
+}
+
+/** What is wrong with a change we can't take. Words between ` are something to type. */
+export function sayTrouble(it: Trouble): string {
+  switch (it.trouble) {
+    case 'broken': return `Part of this change is missing or damaged${it.path && `, in ${visible(it.path)}`}. Copy all of it again.`
+    case 'twice': return `${visible(it.path)} is in here more than once, so we can’t count it fairly. That happens with several commits in a row. Use \`git diff main\`, or .diff instead of .patch.`
+    case 'merge': return 'This is from the middle of a merge, and we can’t read that. Finish the merge first, then run `git diff main`.'
+    case 'colours': return 'There are colour codes in this change. Run `git diff --no-color main` instead.'
+    case 'nothing': return `There is nothing here to go through, only ${sayAside(it.aside)}.`
+    case 'files': return `That is ${count(it.count, 'file')}. We take up to ${MOST_FILES}, not counting lock files, images and the like. Send it in parts, for example with \`git diff main -- src\`.`
+    case 'size': return `That is ${Math.ceil(it.bytes / 1000).toLocaleString('en')} KB of code. We take up to ${MOST_BYTES / 1000} KB, about 14,000 lines. Send it in parts, for example with \`git diff main -- src\`.`
   }
 }
