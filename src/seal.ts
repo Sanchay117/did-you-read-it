@@ -1,0 +1,97 @@
+/**
+ * Locks a document in the browser, so what reaches our database is unreadable to us.
+ *
+ * The key is made here and only ever travels in the part of the link after the #,
+ * which browsers don't send to any server. From that one key we make two: one that
+ * locks the text, and one that makes a fingerprint of each section.
+ */
+import type { Section } from './split.ts'
+
+export interface SealedDocument {
+  title: string
+  /** One line from the sender, in their own words. */
+  note: string
+  sections: Section[]
+}
+
+const utf8 = new TextEncoder()
+
+export function toText(bytes: Uint8Array): string {
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+}
+
+export function fromText(text: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(text.replaceAll('-', '+').replaceAll('_', '/'))
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
+}
+
+const random = (length: number) => toText(crypto.getRandomValues(new Uint8Array(length)))
+
+/** 128 random bits. Goes in the link. */
+export const newKey = () => random(16)
+
+/** 256 random bits. Stays in the sender's browser and proves they are the sender. */
+export const newSecret = () => random(32)
+
+async function derive(key: string, purpose: string): Promise<ArrayBuffer> {
+  const base = await crypto.subtle.importKey('raw', fromText(key), 'HKDF', false, ['deriveBits'])
+  return crypto.subtle.deriveBits(
+    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: utf8.encode(`did-you-read-it ${purpose}`) },
+    base,
+    256,
+  )
+}
+
+/** The id is mixed in, so a locked text can't be moved to another document's row. */
+const lockFor = (id: string, iv: Uint8Array<ArrayBuffer>) => ({ name: 'AES-GCM', iv, additionalData: utf8.encode(id) })
+
+export async function lock(key: string, id: string, document: SealedDocument): Promise<string> {
+  const lockKey = await crypto.subtle.importKey('raw', await derive(key, 'text'), 'AES-GCM', false, ['encrypt'])
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const plain = utf8.encode(JSON.stringify({ v: 1, ...document }))
+  const locked = new Uint8Array(await crypto.subtle.encrypt(lockFor(id, iv), lockKey, plain))
+  const all = new Uint8Array(iv.length + locked.length)
+  all.set(iv)
+  all.set(locked, iv.length)
+  return toText(all)
+}
+
+/** Throws if the key is wrong, or if even one character was changed. */
+export async function unlock(key: string, id: string, body: string): Promise<SealedDocument> {
+  const lockKey = await crypto.subtle.importKey('raw', await derive(key, 'text'), 'AES-GCM', false, ['decrypt'])
+  const all = fromText(body)
+  const plain = await crypto.subtle.decrypt(lockFor(id, all.slice(0, 12)), lockKey, all.slice(12))
+  const { title, note, sections } = JSON.parse(new TextDecoder().decode(plain))
+  return { title, note, sections }
+}
+
+/** One short fingerprint per section. The same text and key always give the same one. */
+export async function fingerprints(key: string, sections: Section[]): Promise<string[]> {
+  const printKey = await crypto.subtle.importKey(
+    'raw', await derive(key, 'sections'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
+  )
+  return Promise.all(
+    sections.map(async ({ heading, text }) => {
+      const full = await crypto.subtle.sign('HMAC', printKey, utf8.encode(JSON.stringify([heading, text])))
+      return toText(new Uint8Array(full, 0, 16))
+    }),
+  )
+}
+
+// The link: https://.../r#<id>.<key>, 22 letters each.
+
+export function linkPart(id: string, key: string): string {
+  const bytes = id.replaceAll('-', '').match(/../g)!.map((pair) => parseInt(pair, 16))
+  return `${toText(new Uint8Array(bytes))}.${key}`
+}
+
+export function readLinkPart(hash: string): { id: string; key: string } | null {
+  const match = /^#?([\w-]{22})\.([\w-]{22})$/.exec(hash)
+  if (!match) return null
+  const hex = Array.from(fromText(match[1]!), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return { id: hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'), key: match[2]! }
+}
