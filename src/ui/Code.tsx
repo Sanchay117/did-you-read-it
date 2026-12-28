@@ -134,7 +134,7 @@ export function AsideList({ aside, counted }: { aside: Aside[]; counted: Patch[]
   return (
     <details class="not-counted">
       <summary>{sayNotCounted(aside.length)}: {sayAside(aside)}</summary>
-      <p>Nobody goes through these line by line, so they don’t count as “never opened”. Only their names are here.</p>
+      <p>Nobody goes through these line by line, so they aren’t part of the result. Only their names are here.</p>
       <ul>
         {aside.map(({ path, why, added, removed, from }) => (
           <li>

@@ -41,6 +41,22 @@ export async function startReading(page: Page, text = PLAN) {
   await expect(page.getByRole('button', { name: 'See my result' }).first()).toBeVisible()
 }
 
+/** Pastes the way a person does, so the text is exactly what is on the clipboard. */
+export async function paste(page: Page, text: string) {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/')
+  await page.evaluate((words) => navigator.clipboard.writeText(words), text)
+  await page.getByRole('textbox', { name: 'Paste your document' }).focus()
+  await page.keyboard.press('ControlOrMeta+V')
+}
+
+export async function startOnChange(page: Page, text: string) {
+  await paste(page, text)
+  await expect(page.getByText('This is a code change:')).toBeVisible()
+  await page.getByRole('button', { name: 'Start reading' }).click()
+  await expect(page.getByRole('button', { name: 'See my result' }).first()).toBeVisible()
+}
+
 export const section = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) })
 export async function seeResult(page: Page) {
   await page.getByRole('button', { name: 'See my result' }).first().click()

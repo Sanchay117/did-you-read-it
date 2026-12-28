@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { describe, expect, test } from 'vitest'
 import { MOST_BYTES, type Aside } from '../src/change.ts'
 import { fingerprints, linkPart, lock, newKey, newSecret, readLinkPart, unlock } from '../src/seal.ts'
+import { OLD_DOCUMENT, OLD_LINK } from './old-link.ts'
 
 const document = {
   title: 'Q1 plan',
@@ -19,16 +20,9 @@ test('what goes in comes out, in any language', async () => {
 })
 
 test('a link that was sent before code changes existed still opens, with the same fingerprints', async () => {
-  // Made with the version of 28 December. Never change this, or links people already sent would stop working.
-  const id = '3f0c1f8e-6d1b-4c53-9a53-0f6f3c2b7a11'
-  const key = 'AAECAwQFBgcICQoLDA0ODw'
-  const body = 'HUIvd7ig55KrUhHkpDkPW1KrZfsTyB7JG1QVXCA4V4hSJeCXclIa37u9QJDOHXA5SkjYqmP2F_UFOBfZ9PAp0ua7Fu-O9L6Eh6Lc34gP0C_t2n6s5Ht5UWwSxAukLpg3zM3GpoDWYenGHbD3QzgE9HG7aABCrKMrIj0wTW5Lj5S3dJEAlk4xXih9dBoZ1jvCAbz-KeePxz6nhj_5_QvWMBJiooDdhSsUe0g45MhdS_sazvlneYeo4FRRQxHdcGCvZ8SyvkpDLM8F3w_zTJ3mxFx3jpotlWMM0SPuTgI1pUs'
-  const opened = await unlock(key, id, body)
-  expect(opened).toEqual({
-    title: 'Q1 plan', note: 'I wrote this by hand', sample: false,
-    sections: [{ heading: 'Summary', text: 'Short. Übung, योजना, 计划, 🙂' }, { heading: 'Budget', text: '48,000' }],
-  })
-  expect(await fingerprints(key, opened.sections)).toEqual(['IxEQYg3o_GancO7ErJYHVg', '9J2GDwWr4p0HwgZfaEbBjQ'])
+  const opened = await unlock(OLD_LINK.key, OLD_LINK.id, OLD_LINK.body)
+  expect(opened).toEqual(OLD_DOCUMENT)
+  expect(await fingerprints(OLD_LINK.key, opened.sections)).toEqual(OLD_LINK.prints)
 })
 
 describe('a code change', () => {
