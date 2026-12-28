@@ -1,0 +1,123 @@
+/** The four steps, the way a real person goes through them. */
+import { expect, test } from '@playwright/test'
+import { expectNoSidewaysScroll, getLink, PLAN, secondsIn, section, seeResult, startReading } from './help.ts'
+
+test('paste, read, cut, send, open, delete', async ({ page, context }) => {
+  await startReading(page)
+  await page.waitForTimeout(2200)
+  await page.getByRole('button', { name: 'Next: Cost' }).click()
+  await page.waitForTimeout(2200)
+  await expect(section(page, 'Cost')).toBeFocused()
+  await seeResult(page)
+
+  // Your own result first. Nobody else has it yet.
+  await expect(page.getByText('Only you can see this until you send it.')).toBeVisible()
+  await expect(page.locator('.slip')).toContainText('1 of 3 sections was never opened.')
+  expect(await secondsIn(page)).toBeGreaterThanOrEqual(4)
+  await page.getByRole('button', { name: 'Cut what I didn’t read' }).click()
+  await expect(page.locator('.sections > li')).toHaveCount(2)
+  await expect(page.locator('.slip')).toContainText('Both sections were open long enough to read.')
+  await page.getByLabel('Add one line in your own words').fill('I wrote this by hand.')
+  const link = await getLink(page)
+
+  // Someone else opens it, in another browser.
+  const other = await context.browser()!.newContext()
+  const reader = await other.newPage()
+  await reader.goto(link)
+  await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Team plan')
+  await expect(reader.locator('.slip')).toContainText('They cut 1 section before sending.')
+  await expect(reader.getByText('I wrote this by hand.')).toBeVisible()
+  await expect(reader.getByText('Added by the sender. We didn’t measure this.')).toBeVisible()
+  await section(reader, 'Cost').click()
+  await expect(reader.getByText('It costs 40 dollars a month.')).toBeVisible()
+  await expect(reader.getByText('Details')).toHaveCount(0)
+  await expectNoSidewaysScroll(reader)
+
+  // The sender takes it back.
+  await page.getByRole('button', { name: 'Delete it' }).click()
+  await page.getByRole('button', { name: 'Delete for everyone' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Send a document')
+  await reader.reload()
+  await expect(reader.getByRole('heading', { name: 'There is nothing behind this link.' })).toBeVisible()
+  await other.close()
+})
+
+test('the example opens without asking any server', async ({ page, baseURL }) => {
+  const asked: string[] = []
+  page.on('request', (request) => { if (!request.url().startsWith(baseURL!)) asked.push(request.url()) })
+  await page.goto('/')
+  await page.getByRole('link', { name: 'See the 38-second example' }).click()
+  await expect(page.locator('.slip')).toContainText('They spent 38 seconds on this.')
+  await expect(page.locator('.slip')).toContainText('It will take you about 22 minutes.')
+  await expect(page.locator('.slip')).toContainText('11 of 14 sections were never opened.')
+  await expect(page.locator('.never')).toHaveCount(11)
+  await expect(page.getByText('An example. We made up the document and the times.')).toBeVisible()
+  expect(asked).toEqual([])
+
+  await page.getByRole('link', { name: 'Try sending one' }).click()
+  await expect(page.getByText('This is our sample document.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start reading' })).toBeFocused()
+})
+
+test('a refresh loses nothing, and an unsent document stays in this browser', async ({ page }) => {
+  await startReading(page)
+  await page.waitForTimeout(2500)
+  await section(page, 'Details').click()
+  await page.waitForTimeout(1500)
+  await page.reload()
+  await expect(section(page, 'Details')).toHaveAttribute('aria-expanded', 'true')
+  expect(await secondsIn(page)).toBeGreaterThanOrEqual(3)
+  await page.goto('/')
+  await expect(page.getByText('You were reading Team plan.')).toBeVisible()
+  await page.getByRole('button', { name: 'Continue reading' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team plan')
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Throw it away' }).click()
+  await page.reload()
+  await expect(page.getByText('You were reading')).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem('dyri.draft'))).toBeNull()
+})
+
+test('the last seconds of a section count too', async ({ page }) => {
+  await startReading(page)
+  await section(page, 'Details').click()
+  await page.waitForTimeout(4300)
+  await seeResult(page)
+  await expect(page.locator('.sections > li', { hasText: 'Details' })).toContainText(/[45]\sseconds/)
+})
+
+test('the time can be left out, and then no number is shown to anyone', async ({ page, context }) => {
+  await startReading(page)
+  await seeResult(page)
+  await page.getByRole('button', { name: 'Send all 3' }).click()
+  await page.getByLabel('Leave the time out').check()
+  await expect(page.locator('.slip')).toContainText('No time will be shown.')
+  const link = await getLink(page)
+  const reader = await context.newPage()
+  await reader.goto(link)
+  await expect(reader.locator('.slip')).toContainText('No time is shown here.')
+  await expect(reader.getByText('No time doesn’t mean no reading.')).toBeVisible()
+  await expect(reader.getByText(/second/)).toHaveCount(0)
+  await expect(reader.locator('.never')).toHaveCount(0)
+})
+
+test('nothing opened long enough: we send you back to reading, not an empty document', async ({ page }) => {
+  await startReading(page, PLAN.replace('We lose two hours a week to a slow report.', 'word '.repeat(300)))
+  await seeResult(page)
+  await expect(page.getByText('No section was open long enough to keep')).toBeVisible()
+  await page.getByRole('button', { name: 'Keep reading' }).click()
+  await expect(page.getByRole('timer')).toBeVisible()
+})
+
+test('a document that is too long says so before you start', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('textbox').fill('word '.repeat(20_100))
+  await expect(page.getByText('That is 100,500 characters. We take up to 100,000')).toBeVisible()
+  await page.getByRole('button', { name: 'Start reading' }).press('Enter')
+  await expect(page.getByRole('textbox')).toBeFocused()
+})
+
+test('a link with a missing end explains itself', async ({ page }) => {
+  await page.goto('/r#abc')
+  await expect(page.getByRole('heading', { name: 'Part of this link is missing.' })).toBeVisible()
+})
