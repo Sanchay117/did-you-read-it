@@ -1,0 +1,136 @@
+import { describe, expect, test } from 'vitest'
+import { clean, splitDocument, toBlocks, wordsIn } from '../src/split.ts'
+
+const lorem = (words: number) =>
+  Array.from({ length: Math.ceil(words / 10) }, (_, i) => `This is sentence number ${i + 1} and it says nothing new.`).join(' ')
+const headingsOf = (text: string) => splitDocument(text).sections.map((section) => section.heading)
+
+describe('finding the sections people already wrote', () => {
+  test('a chat answer with ## headings', () => {
+    const doc = splitDocument(`# Q1 plan\n\n## Summary\n\n${lorem(30)}\n\n### Detail\n\n${lorem(20)}\n\n## Budget\n\n- Tools: $400\n- People: $900\n\n## Next steps\n\n1. Book a room\n2. Tell the team`)
+    expect(doc.title).toBe('Q1 plan')
+    expect(doc.sections.map((s) => s.heading)).toEqual(['Summary', 'Budget', 'Next steps'])
+    expect(doc.sections[0]!.text).toContain('### Detail')
+  })
+
+  test('only small headings, and no title', () => {
+    const doc = splitDocument(`### One\n${lorem(30)}\n### Two\n${lorem(30)}`)
+    expect(doc.sections.map((s) => s.heading)).toEqual(['One', 'Two'])
+    expect(doc.title).toBe('One')
+  })
+
+  test('numbered headings, with a numbered list inside', () => {
+    const text = `Onboarding plan\n\n1. Background\n\n${lorem(40)}\n\n2. What we do\n\n${lorem(20)}\n\n1. First thing\n2. Second thing\n3. Third thing\n\n3. Risks\n\n${lorem(40)}`
+    expect(splitDocument(text).title).toBe('Onboarding plan')
+    expect(headingsOf(text)).toEqual(['1. Background', '2. What we do', '3. Risks'])
+  })
+
+  test('headings as plain short lines, the way a document pastes', () => {
+    const text = `Customer onboarding plan\nExecutive summary\n${lorem(40)}\nBackground and context\n${lorem(40)}\n${lorem(30)}\nBudget\n${lorem(25)}`
+    expect(headingsOf(text)).toEqual(['Executive summary', 'Background and context', 'Budget'])
+    expect(splitDocument(text).title).toBe('Customer onboarding plan')
+  })
+
+  test('bold lines and capital lines', () => {
+    expect(headingsOf(`**Why now**\n\n${lorem(30)}\n\n**What it costs**\n\n${lorem(30)}`)).toEqual(['Why now', 'What it costs'])
+    expect(headingsOf(`BACKGROUND\n\n${lorem(30)}\n\nNEXT STEPS\n\n${lorem(30)}`)).toEqual(['BACKGROUND', 'NEXT STEPS'])
+  })
+
+  test('underlined headings', () => {
+    expect(headingsOf(`Plan\n====\n\nWhy\n---\n${lorem(30)}\n\nHow\n---\n${lorem(30)}`)).toEqual(['Why', 'How'])
+  })
+
+  test('a heading with nothing under it joins the next one', () => {
+    expect(headingsOf(`## Part A\n\n## Costs\n\n${lorem(30)}\n\n## Dates\n\n${lorem(30)}`)).toEqual(['Part A: Costs', 'Dates'])
+  })
+
+  test('hash signs inside code are not headings', () => {
+    const text = `## Set up\n\n\`\`\`\n# install\nnpm ci\n## run\n\`\`\`\n\n${lorem(20)}\n\n## Test\n\n${lorem(20)}`
+    expect(headingsOf(text)).toEqual(['Set up', 'Test'])
+  })
+
+  test('text before the first heading is kept', () => {
+    const doc = splitDocument(`Hi team, please read this before Friday.\n\n## One\n\n${lorem(30)}\n\n## Two\n\n${lorem(30)}`)
+    expect(doc.sections[0]!.text).toContain('before Friday')
+    const long = splitDocument(`${lorem(60)}\n\n## One\n\n${lorem(30)}\n\n## Two\n\n${lorem(30)}`)
+    expect(long.sections).toHaveLength(3)
+  })
+})
+
+describe('text with no headings', () => {
+  test('an email is cut at its paragraphs and named by its first words', () => {
+    const text = Array.from({ length: 8 }, (_, i) => `Paragraph ${i + 1} starts here. ${lorem(90)}`).join('\n\n')
+    const { sections } = splitDocument(text)
+    expect(sections.length).toBeGreaterThan(2)
+    expect(sections.length).toBeLessThan(9)
+    expect(sections[0]!.heading).toMatch(/^Paragraph 1 starts here/)
+  })
+
+  test('one giant paragraph is cut at its sentences', () => {
+    const { sections } = splitDocument(lorem(1500))
+    expect(sections.length).toBeGreaterThan(4)
+    for (const section of sections) expect(section.text).toMatch(/\.$/)
+  })
+
+  test('a sign-off is not a heading', () => {
+    expect(splitDocument(`Hello Sam,\n\n${lorem(60)}\n\nBest regards\n\nAlex`).sections).toHaveLength(1)
+  })
+
+  test('a short note is one section', () => {
+    expect(splitDocument('Lunch is at one today, in the big room.').sections).toHaveLength(1)
+  })
+})
+
+describe('nothing gets lost or invented', () => {
+  test.each([
+    ['headings', `# T\n\n## A\n\n${lorem(200)}\n\n## B\n\n${lorem(300)}\n\n## C\n\n${lorem(100)}`],
+    ['no headings', Array.from({ length: 12 }, () => lorem(120)).join('\n\n')],
+    ['one very long section', `## A\n\n${Array.from({ length: 30 }, () => lorem(110)).join('\n\n')}\n\n## B\n\n${lorem(20)}`],
+    ['a wall of text', lorem(2500)],
+  ])('%s: every sentence is still there, once, in order', (_, text) => {
+    const sentences = (s: string) => s.match(/This is sentence number \d+/g) ?? []
+    const { sections } = splitDocument(text)
+    expect(sentences(sections.map((s) => s.text).join('\n'))).toEqual(sentences(text))
+  })
+
+  test('never more than 60 sections, and never an empty one', () => {
+    const many = Array.from({ length: 150 }, (_, i) => `## Heading ${i}\n\nA line about ${i}.`).join('\n\n')
+    const { sections } = splitDocument(many)
+    expect(sections.length).toBeLessThanOrEqual(60)
+    expect(sections.map((s) => s.text).join(' ')).toContain('A line about 149.')
+    for (const section of sections) expect(wordsIn(section)).toBeGreaterThan(0)
+  })
+
+  test('nothing in, nothing out', () => {
+    expect(splitDocument('  \n\n ').sections).toEqual([])
+  })
+})
+
+describe('pasted text is only text', () => {
+  test('hidden and direction-changing characters are removed', () => {
+    expect(clean('pay\u200bment \u202egnp.exe\u202c a\u00a0b')).toBe('payment gnp.exe a b')
+  })
+
+  test('links become words and an address', () => {
+    expect(toBlocks('See [the plan](https://example.com/a) and ![logo](x.png).')).toEqual([
+      { kind: 'paragraph', text: 'See the plan (https://example.com/a) and logo (x.png).' },
+    ])
+  })
+
+  test('tags stay visible as text', () => {
+    expect(toBlocks('<img src=x onerror=alert(1)>')).toEqual([{ kind: 'paragraph', text: '<img src=x onerror=alert(1)>' }])
+  })
+
+  test('lists, tables, quotes and code are recognised', () => {
+    const blocks = toBlocks('### Costs\n- a\n- b\n\n1. one\n\n2. two\n\n| Item | Cost |\n|---|---|\n| Desk | 5 |\n\n> said so\n\n```\nx = 1\n\ny = 2\n```\n\nLast line')
+    expect(blocks).toEqual([
+      { kind: 'heading', text: 'Costs' },
+      { kind: 'list', from: null, items: ['a', 'b'] },
+      { kind: 'list', from: 1, items: ['one', 'two'] },
+      { kind: 'table', rows: [['Item', 'Cost'], ['Desk', '5']] },
+      { kind: 'quote', text: 'said so' },
+      { kind: 'code', text: 'x = 1\n\ny = 2' },
+      { kind: 'paragraph', text: 'Last line' },
+    ])
+  })
+})
