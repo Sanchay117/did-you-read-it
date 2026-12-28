@@ -1,0 +1,101 @@
+# Did you read it?
+
+Send a document with the time you spent reading it.
+
+![The example: a plan with a yellow note on it. They spent 38 seconds on this. It will take you about 22 minutes. 11 of 14 sections were never opened.](docs/example.png)
+
+It is for the team lead who gets long plans, reports and tickets from coworkers all week, and can't tell which ones the sender has read. In a [survey of 1,150 US desk workers](https://www.betterup.com/workslop) (BetterUp and Stanford, September 2025), 40% had been sent AI-made work with little in it during the last month. Sorting out each one took them about two hours.
+
+## How it works
+
+1. **Paste.** Your text is split into sections. No account needed.
+2. **Read.** The page notes which section is open and for how long. The clock stops when you switch tabs, or when nothing moves for a while.
+3. **See your own result first.** Nobody else can. One button, "Cut what I didn't read", drops the sections you never gave time to, and tells you how many minutes that saves your reader.
+4. **Send.** You get a link. Your reader sees the time, the faded sections and the document.
+
+There is no AI in it.
+
+## Why it needs Amplify's database
+
+**Nobody can open a document before it is sent, and nobody can change the result after, not even the sender, because the database itself refuses.**
+
+A visitor's browser talks straight to the database, so our own code can't be the thing that keeps people honest. The rules are in [`migrations/`](migrations):
+
+| Someone tries to | What stops them |
+|---|---|
+| Claim 20 minutes after 1 | The database notes when reading started and when it was sent. The time claimed must fit in between. |
+| Change the time later | A sent document can't be updated by anyone. |
+| Delete it, read again and reuse the link | The database picks the link's id, so a deleted link stays dead. |
+| Swap the text after reading an easy one | Fingerprints of every section are stored at the start. If the text doesn't match, the reader is told, and no time is shown. |
+| Open or list someone's draft | Unsent documents are invisible to everyone. |
+
+[`tests/rules.test.ts`](tests/rules.test.ts) tries all of that through the web, the way a cheater would.
+
+## Fair to the sender
+
+- We say "38 seconds spent here" and "never opened". We never say "didn't read" or "didn't understand", because we don't know that.
+- A section counts as open long enough at anything slower than 650 words a minute. Normal reading is 175 to 300. The study is [Brysbaert, 2019](https://doi.org/10.1016/j.jml.2019.104047) ([free copy](https://osf.io/preprints/psyarxiv/xynwg)).
+- The sender can add one line, like "I wrote this by hand". It is shown as their words, not as something we measured.
+- The sender can leave the time out. The reader then sees "No time is shown here", and no number.
+
+## What we store
+
+The text is locked in the sender's browser. The key is the last part of the link, after the `#`, which browsers never send to a server. So we store text we can't read, plus the seconds per section, the fingerprints and two times: reading started, and sent. There are no names, no emails and no accounts. The sender can delete it all from the browser they sent it from.
+
+If you start reading and never send, the text never leaves your browser. We keep only the fingerprints and the time you started.
+
+## What it can't do
+
+- Time on a page doesn't prove that anyone understood it.
+- You can fake it by opening each section, waiting, and moving the mouse. That takes about as long as reading does.
+- Someone who edits the page's code can move time between sections. They still can't claim more in total than really passed since they started.
+- If you read it on paper or in another app, we don't know. Say so in your one line, or leave the time out.
+- It only handles text: no pictures, up to 100,000 characters.
+- The reader's minutes are an estimate, at 238 words a minute. People reading in a second language are often slower.
+- Anyone who has the link can open the document.
+- If you clear your browser, you can't delete what you sent.
+
+## Run it yourself
+
+You need Node 22.12 or newer, Docker, and an AWS CLI that has `aws amplifygen3`.
+
+```bash
+npm ci
+npm run local          # the database and the site, at http://localhost:5173
+```
+
+Tests:
+
+```bash
+npm test               # splitting, the clock, the lock, every sentence we show
+npm run test:rules     # tries to break the database rules
+npm run test:browser   # the whole thing in Chrome: laptop, phone, keyboard, accessibility
+```
+
+Put it on your own AWS account:
+
+```bash
+aws amplifygen3 deploy
+```
+
+On Amplify's free plan it costs nothing to run. A database that nobody uses for 7 days gets paused there, so [one small visit a day](scripts/daily-visit.mjs) keeps it going.
+
+## Where things are
+
+| | |
+|---|---|
+| `src/split.ts` | Turns pasted text into sections |
+| `src/clock.ts` | Counts reading time |
+| `src/seal.ts` | Locks the text, makes the fingerprints and the link |
+| `src/message.ts` | Every sentence on the yellow note |
+| `src/api.ts` | The four things we ever ask the database |
+| `src/ui/`, `src/pages/` | The screens |
+| `migrations/` | The table and its rules |
+
+## Thanks
+
+- Built with the [AWS Amplify skill](https://github.com/aws/agent-toolkit-for-aws) for coding agents.
+- "Edit Wear and Read Wear" (Hill, Hollan, Wroblewski and McCandless, 1992) showed where people had spent time in a document, 34 years ago. We turned it round, so the sender's own reading goes to the reader.
+- The font is [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), under the [Open Font License](public/font-licence.txt).
+
+MIT licence.
