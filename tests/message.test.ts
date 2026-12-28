@@ -1,9 +1,10 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE } from '../src/example.ts'
-import type { Aside, Why } from '../src/change.ts'
+import { CODE_SECONDS, EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE } from '../src/example.ts'
+import { linesIn, patchOf, readChange, type Aside, type Change, type Why } from '../src/change.ts'
 import {
-  between, codeSideFor, codeSlipFor, cutFor, inksOf, noteFor, pasteFor, sayAside, sayTrouble, sideFor, slipFor, sum,
+  between, codeSideFor, codeSlipFor, cutFor, inksOf, noteFor, pasteFor, sayAll, sayAside, sayNote, sayTrouble, sideFor, slipFor, sum,
 } from '../src/message.ts'
 import { splitDocument, wordsIn } from '../src/split.ts'
 
@@ -34,6 +35,42 @@ describe('the 38-second example is true to our own rules', () => {
     expect(plain(Object.values(kept).join(' '))).toBe(
       'They spent 38 seconds on this. It will take you about 2 minutes. All 3 sections were open long enough to read. They cut 11 sections before sending.',
     )
+  })
+})
+
+describe('the example for code is a real change to this app, and only its time is made up', () => {
+  const text = readFileSync('src/example-code.diff', 'utf8')
+  const { title, sections, aside } = readChange(text) as Change
+  const [, commit = ''] = /^commit ([0-9a-f]{40})\n/.exec(text) ?? []
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' } })
+  const hasHistory = (() => {
+    try { return git('cat-file', '-t', commit).trim() === 'commit' } catch { return false }
+  })()
+
+  test.skipIf(!hasHistory)('it is exactly what git prints, and the counts are git’s own', () => {
+    expect(git('show', '--format=commit %H%n%n    %s%n', commit)).toBe(text)
+    const counts = git('diff', '--numstat', `${commit}^`, commit).trim().split('\n').map((line) => line.split('\t'))
+    expect(counts).toHaveLength(sections.length + aside.length)
+    expect(plain(sayAll([...sections.map(patchOf), ...aside]))).toBe(
+      `The whole change is ${counts.length} files: ${sum(counts.map(([added]) => Number(added))).toLocaleString('en')} lines added and ${sum(counts.map(([, removed]) => Number(removed)))} removed.`,
+    )
+  })
+
+  test('the page shows those counts, and so does the link to it', () => {
+    const times = sections.map(({ heading }) => CODE_SECONDS[heading] ?? 0)
+    const slip = codeSlipFor({ lines: sections.map(linesIn), seconds: times, aside: aside.length, cut: 0 }, 'They')
+    expect(plain(Object.values(slip).join(' '))).toBe(
+      'They spent 38 seconds on this. 1,707 lines changed in 17 files. 13 of 17 files were never opened. 2 more files aren’t counted.',
+    )
+    expect(plain(sayAside(aside))).toBe('1 lock file and 1 image')
+    expect(title).toBe('Add the screens: paste, read, your own result, send, and the 38-second example')
+    expect(sections.map(({ heading }) => heading)).toEqual(expect.arrayContaining(Object.keys(CODE_SECONDS)))
+    expect(readFileSync('example-code.html', 'utf8')).toContain(`<meta property="og:title" content="${plain(`${slip.spent} ${slip.takes}`)}">`)
+  })
+
+  test('nobody’s name or address is in it', () => {
+    expect(text).not.toMatch(/^Author|[\w.+-]+@[\w-]+\.\w{2,}|\/Users\//m)
   })
 })
 
@@ -133,6 +170,12 @@ describe('a code change', () => {
     expect(note(['payments.ts', 'auth.ts'])).toBe('I never opened payments.ts and auth.ts. Please look closely at these.')
     expect(note(['a.ts', 'b.ts', 'c.ts'])).toBe('I never opened a.ts, b.ts and c.ts. Please look closely at these.')
     expect(note(['a', 'b', 'c', 'd'])).toBe('I never opened these 4 files. Please look closely at them:...')
+  })
+
+  test('the sender sees the note in one line', () => {
+    expect(plain(sayNote(['pay.ts']))).toBe('I never opened pay.ts. Please look closely at it.')
+    expect(plain(sayNote(['payments.ts', 'auth.ts']))).toBe('I never opened payments.ts and auth.ts. Please look closely at these.')
+    expect(plain(sayNote(['a', 'b', 'c', 'd']))).toBe('I never opened these 4 files. Please look closely at them.')
   })
 
   test('to paste in a pull request: the note, the sender’s own line, and then the link', () => {

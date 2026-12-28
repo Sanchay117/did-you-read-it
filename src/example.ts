@@ -27,3 +27,11 @@ export const EXAMPLE_SLIP = {
   opened: '11\u00a0of 14\u00a0sections were never opened.',
   cut: '',
 }
+
+/** The example for code is a real change to this app. These times are made up. */
+export const CODE_SECONDS: Record<string, number> = {
+  'example.html': 6,
+  'package.json': 4,
+  'src/pages/home.tsx': 17,
+  'src/ui/Home.tsx': 11,
+}

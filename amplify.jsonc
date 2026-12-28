@@ -7,6 +7,7 @@
   },
   "routes": {
     "/example": { "to": "/example.html" },
+    "/example-code": { "to": "/example-code.html" },
     "/r": { "to": "/r.html" }
   },
   "backend": {

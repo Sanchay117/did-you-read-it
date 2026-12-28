@@ -5,7 +5,7 @@ import { defineConfig, type Plugin } from 'vite'
 const backendUrl = process.env.AMPLIFY_BACKEND_URL ?? ''
 const backendKey = process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? ''
 
-const pages: Record<string, string> = { '/example': '/example.html', '/r': '/r.html' }
+const pages: Record<string, string> = { '/example': '/example.html', '/example-code': '/example-code.html', '/r': '/r.html' }
 
 /** The same short links as the `routes` in amplify.jsonc, for local use. */
 function shortLinks(): Plugin {
@@ -55,6 +55,6 @@ export default defineConfig({
   plugins: [shortLinks(), contentPolicy()],
   build: {
     target: 'es2022',
-    rolldownOptions: { input: ['index.html', 'example.html', 'r.html'] },
+    rolldownOptions: { input: ['index.html', 'example.html', 'example-code.html', 'r.html'] },
   },
 })
