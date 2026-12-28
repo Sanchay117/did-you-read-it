@@ -13,7 +13,7 @@ It is for the team lead who gets long plans, reports and tickets from coworkers 
 3. **See your own result first.** Nobody else can. One button, "Cut what I didn't read", drops the sections you never gave time to, and tells you how many minutes that saves your reader.
 4. **Send.** You get a link. Your reader sees the time, the faded sections and the document.
 
-There is no AI in it.
+There is no AI in it. It works for [code changes](#code-changes-too) too.
 
 ## Why it needs Amplify's database
 
@@ -27,6 +27,7 @@ A visitor's browser talks straight to the database, so our own code can't be the
 | Change the time later | A sent document can't be updated by anyone. |
 | Delete it, read again and reuse the link | The database picks the link's id, so a deleted link stays dead. |
 | Swap the text after reading an easy one | Fingerprints of every section are stored at the start. If the text doesn't match, the reader is told, and no time is shown. |
+| Move a file of code to the ones that don't count | That list is part of every fingerprint, so the same thing happens. |
 | Open or list someone's draft | Unsent documents are invisible to everyone. |
 
 [`tests/rules.test.ts`](tests/rules.test.ts) tries all of that through the web, the way a cheater would.
@@ -38,9 +39,30 @@ A visitor's browser talks straight to the database, so our own code can't be the
 - The sender can add one line, like "I wrote this by hand". It is shown as their words, not as something we measured.
 - The sender can leave the time out. The reader then sees "No time is shown here", and no number.
 
+## Code changes too
+
+For anyone who has to review AI-written code that the sender never looked at. You paste a change into the same box and go through it file by file.
+
+![The code example: a change with a yellow note on it. They spent 38 seconds on this. 1,707 lines changed in 17 files. 13 of 17 files were never opened.](docs/example-code.png)
+
+The example is a real change to this app. Only the time is made up.
+
+There are two easy ways to get a change:
+
+- Run `git diff main` and copy all of it. On a Mac, `git diff main | pbcopy` copies it for you.
+- Put `.diff` right after the number in a GitHub pull request's link, and copy that whole page.
+
+What is different for code:
+
+- **Nothing gets cut.** You can't delete code because you didn't read it. "Tell them what I didn't open" puts a note at the top of the reviewer's page instead, and each file name in it jumps to that file.
+- **Lines, not minutes.** Reading speeds come from studies of ordinary text. So we say "2 seconds for 402 lines", and what that means is up to you.
+- **Time to stare.** The clock stops after 5 minutes without movement, or up to 10 for a long file. That is our own choice: we found no study on sitting still over code. A laptop shows about 35 lines here, and [reviewers find fewer problems above 500 lines an hour](https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/), so one careful screen takes about 4 minutes.
+- **Files nobody reads don't count.** Lock files, built files, images, and files that were only renamed or deleted are in a list of their own.
+- **The code stays exactly what you pasted.** If it has hidden characters, we show their numbers, like U+202E.
+
 ## What we store
 
-The text is locked in the sender's browser. The key is the last part of the link, after the `#`, which browsers never send to a server. So we store text we can't read, plus the seconds per section, the fingerprints and two times: reading started, and sent. There are no names, no emails and no accounts. The sender can delete it all from the browser they sent it from.
+The text is locked in the sender's browser, and so are the names of files. The key is the last part of the link, after the `#`, which browsers never send to a server. So we store text we can't read, plus the seconds per section, the fingerprints and two times: reading started, and sent. There are no names, no emails and no accounts. The sender can delete it all from the browser they sent it from.
 
 If you start reading and never send, the text never leaves your browser. We keep only the fingerprints and the time you started.
 
@@ -50,10 +72,19 @@ If you start reading and never send, the text never leaves your browser. We keep
 - You can fake it by opening each section, waiting, and moving the mouse. That takes about as long as reading does.
 - Someone who edits the page's code can move time between sections. They still can't claim more in total than really passed since they started.
 - If you read it on paper or in another app, we don't know. Say so in your one line, or leave the time out.
-- It only handles text: no pictures, up to 100,000 characters.
+- A document can have up to 100,000 characters, and no pictures.
 - The reader's minutes are an estimate, at 238 words a minute. People reading in a second language are often slower.
 - Anyone who has the link can open the document.
 - If you clear your browser, you can't delete what you sent.
+
+And for code changes:
+
+- **Most people read code in their own editor, and we can't see that.** We only know which files were open here.
+- If someone opens a file and walks away, those 5 to 10 minutes still count.
+- We only know the files that were pasted. The page shows how many there are, to compare with the pull request.
+- The name decides whether a file counts, for example `package-lock.json`. The reviewer sees the names and sizes of the ones that don't, not what is in them.
+- It takes up to 80 files and 500 KB, about 14,000 lines. It never joins or shortens files to make a change fit.
+- It doesn't look for bugs or passwords.
 
 ## Run it yourself
 
@@ -67,10 +98,12 @@ npm run local          # the database and the site, at http://localhost:5173
 Tests:
 
 ```bash
-npm test               # splitting, the clock, the lock, every sentence we show
+npm test               # splitting, code changes, the clock, the lock, every sentence we show
 npm run test:rules     # tries to break the database rules
 npm run test:browser   # the whole thing in Chrome: laptop, phone, keyboard, accessibility
 ```
+
+Lines and files are counted the way git counts them. On 28 December 2026 we compared the two on 1,694 real commits from 49 projects on our own computer. In 1,631 of them every number was the same as git's. The other 63 were turned down with a reason: nothing in them to read, too big, or too many files.
 
 Put it on your own AWS account:
 
@@ -85,6 +118,8 @@ On Amplify's free plan it costs nothing to run. A database that nobody uses for 
 | | |
 |---|---|
 | `src/split.ts` | Turns pasted text into sections |
+| `src/change.ts` | Reads a code change, one section per file |
+| `src/hidden.ts` | Finds the characters in code that you can't see |
 | `src/clock.ts` | Counts reading time |
 | `src/seal.ts` | Locks the text, makes the fingerprints and the link |
 | `src/message.ts` | Every sentence on the yellow note |
