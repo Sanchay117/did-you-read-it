@@ -13,7 +13,7 @@ interface CopyProps {
   field?: RefObject<HTMLInputElement | null>
 }
 
-function Copy({ text, label, main = false, field }: CopyProps) {
+export function Copy({ text, label, main = false, field }: CopyProps) {
   const [told, setTold] = useState<'' | 'Copied' | 'Couldn’t copy'>('')
   const copy = async () => {
     const copied = await navigator.clipboard.writeText(text).then(() => true, () => {
@@ -60,7 +60,7 @@ export function Sent({ item, onDeleted, onHome }: { item: SentItem; onDeleted(it
   const heading = useArrive(`Your link: ${item.title}`)
   const field = useRef<HTMLInputElement>(null)
   const link = linkFor(item)
-  const { code } = item
+  const { code, askedBy } = item
   return (
     <>
       <Top />
@@ -68,7 +68,9 @@ export function Sent({ item, onDeleted, onHome }: { item: SentItem; onDeleted(it
         <article class="sheet">
           <h1 class="ready" ref={heading} tabIndex={-1}>Your link is ready.</h1>
           <p>
-            Send it to whoever has to {code ? 'review' : 'read'} <strong>{item.title}</strong>.
+            {askedBy
+              ? <><strong>{askedBy}</strong> asked you to read <strong>{item.title}</strong> first. Send them this link.</>
+              : <>Send it to whoever has to {code ? 'review' : 'read'} <strong>{item.title}</strong>.</>}
             {code?.paste && ' The link and your note together are ready to paste into a pull request.'}
           </p>
           <div class="link-row">

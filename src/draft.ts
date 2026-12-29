@@ -27,6 +27,8 @@ export interface Draft {
   note: string
   /** Only there when it is a code change. */
   code?: CodeExtra
+  /** Who asked them to read it here first, if someone did. It stays in this browser. */
+  askedBy?: string
 }
 
 export interface SentItem {
@@ -40,6 +42,7 @@ export interface SentItem {
     /** What goes in front of the link in a pull request. Empty when there is nothing to add to it. */
     paste: string
   }
+  askedBy?: string
 }
 
 function load<T>(name: string): T | null {
@@ -118,7 +121,7 @@ export function secondsUnconfirmed(draft: Draft, now = Date.now()): number {
 const wait = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000))
 
 export async function send(draft: Draft): Promise<SentItem> {
-  const { id, key, secret, title, code } = draft
+  const { id, key, secret, title, code, askedBy } = draft
   if (!id) throw new ServerTrouble('unreachable', 'the start was never noted')
   const kept = keptOf(draft)
   const seconds = secondsOf(draft)
@@ -143,6 +146,7 @@ export async function send(draft: Draft): Promise<SentItem> {
   }
   return {
     id, key, secret, title, sentAt: new Date().toISOString(),
+    ...(askedBy && { askedBy }),
     ...(code && { code: { paste: names.length || note ? pasteFor(names, note, draft.timed) : '' } }),
   }
 }

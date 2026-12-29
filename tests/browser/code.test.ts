@@ -117,7 +117,7 @@ test('copying code from the page gives the code and nothing else', async ({ page
 test('documents stay the main story, and code is one small link below', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Send a document with the time you spent reading it.')
-  await expect(page.locator('.offer .button')).toHaveText('See the 38-second example')
+  await expect(page.locator('.offer .button')).toHaveText(['See the 38-second example', 'Ask someone to read it first'])
   await page.getByRole('link', { name: 'It works for code changes too' }).click()
   await expect(slip(page)).toContainText('They spent 38 seconds on this.')
 })

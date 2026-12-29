@@ -8,6 +8,10 @@ It is for the team lead who gets long plans, reports and tickets from coworkers 
 
 ## How it works
 
+**If you get the documents,** press "Ask someone to read it first". You type your name and get a link to send. Whoever opens it sees "Priya asked you to read this here before you send it."
+
+**If you send one,** there are four steps:
+
 1. **Paste.** Your text is split into sections. No account needed.
 2. **Read.** The page notes which section is open and for how long. The clock stops when you switch tabs, or when nothing moves for a while.
 3. **See your own result first.** Nobody else can. One button, "Cut what I didn't read", drops the sections you never gave time to, and tells you how many minutes that saves your reader.
@@ -62,7 +66,7 @@ What is different for code:
 
 ## What we store
 
-The text is locked in the sender's browser, and so are the names of files. The key is the last part of the link, after the `#`, which browsers never send to a server. So we store text we can't read, plus the seconds per section, the fingerprints and two times: reading started, and sent. There are no names, no emails and no accounts. The sender can delete it all from the browser they sent it from.
+The text is locked in the sender's browser, and so are the names of files. The key is the last part of the link, after the `#`, which browsers never send to a server. So we store text we can't read, plus the seconds per section, the fingerprints and two times: reading started, and sent. There are no names, no emails and no accounts. If someone asked you to read it here, their name is after the `#` too, so we never see it. The sender can delete it all from the browser they sent it from.
 
 If you start reading and never send, the text never leaves your browser. We keep only the fingerprints and the time you started.
 
@@ -75,6 +79,7 @@ If you start reading and never send, the text never leaves your browser. We keep
 - A document can have up to 100,000 characters, and no pictures.
 - The reader's minutes are an estimate, at 238 words a minute. People reading in a second language are often slower.
 - Anyone who has the link can open the document.
+- Asking is only asking. We can't tell you if someone opened your link, or make them use it, and anyone can type any name into one.
 - If you clear your browser, you can't delete what you sent.
 
 And for code changes:
@@ -123,6 +128,7 @@ On Amplify's free plan it costs nothing to run. A database that nobody uses for 
 | `src/clock.ts` | Counts reading time |
 | `src/seal.ts` | Locks the text, makes the fingerprints and the link |
 | `src/message.ts` | Every sentence on the yellow note |
+| `src/ask.ts` | The link that asks someone to read it first |
 | `src/api.ts` | The four things we ever ask the database |
 | `src/ui/`, `src/pages/` | The screens |
 | `migrations/` | The table and its rules |

@@ -52,6 +52,8 @@ h1:focus-visible { outline: none; }
 }
 .button:hover { background: #363c44; }
 .button[aria-disabled='true'] { background: #8d949b; cursor: default; }
+.outlined { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.outlined:hover { background: #f1f4f5; }
 .wide-button { display: block; width: 100%; }
 .quiet {
   min-height: 44px; padding: 8px 0; border: 0; background: none; font-weight: 600; cursor: pointer;
@@ -234,6 +236,9 @@ mark { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; 
 .offer h1 { font-size: 40px; line-height: 1.04; font-weight: 650; letter-spacing: -0.035em; text-wrap: balance; }
 .offer p { margin: 16px 0 22px; font-size: 18px; line-height: 1.45; max-width: 34em; }
 .offer .second { margin: 14px 0 0; font-size: 16px; }
+.choices { display: flex; flex-wrap: wrap; gap: 12px 14px; }
+.asked .offer { min-width: 0; }
+.asked .offer h1 { max-width: 15em; }
 .peek { display: block; position: relative; height: 372px; margin: 0 var(--side); overflow: hidden; text-decoration: none; }
 .peek .sheet { min-height: 100%; }
 .peek .big { font-size: min(36px, 8.4vw); }
@@ -311,6 +316,7 @@ mark { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; 
   .offer h1 { font-size: 64px; }
   .offer p { font-size: 20px; margin: 22px 0 28px; }
   .offer .second { margin: 18px 0 0; font-size: 17px; }
+  .asked .offer { grid-column: 1 / -1; padding-bottom: 44px; }
   .peek { height: 520px; margin: 0 44px 0 -44px; }
   .peek .big { font-size: 38px; }
   .peek .sheet { padding: 26px 30px; }

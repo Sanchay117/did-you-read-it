@@ -1,18 +1,21 @@
 /** The sender's page: paste, read, see your result, send. */
 import { render } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { readAskPart } from '../ask.ts'
 import {
   loadDraft, loadSent, newDraft, noteStart, saveDraft, saveSent, type Draft, type SentItem,
 } from '../draft.ts'
 import type { CodeExtra } from '../change.ts'
 import type { SplitDocument } from '../split.ts'
+import { Ask } from '../ui/Ask.tsx'
 import { Home } from '../ui/Home.tsx'
 import { Read } from '../ui/Read.tsx'
 import { Result } from '../ui/Result.tsx'
 import { Sent } from '../ui/Sent.tsx'
 import '../styles.css'
 
-type Step = 'home' | 'sample' | 'sample-code' | 'read' | 'result' | 'sent'
+/** Or the end of a link that asks someone to read here first. That is the first page too. */
+type Step = 'home' | 'sample' | 'sample-code' | 'ask' | 'read' | 'result' | 'sent'
 
 function App() {
   const [draft, setDraft] = useState<Draft | null>(loadDraft)
@@ -70,8 +73,9 @@ function App() {
     }
   }, [])
 
+  const askedBy = readAskPart(step)
   const start = (document: SplitDocument, sample: boolean, code?: CodeExtra) => {
-    replaceDraft(newDraft(document, sample, code))
+    replaceDraft({ ...newDraft(document, sample, code), ...(askedBy && { askedBy }) })
     void tellServer()
     go('read')
   }
@@ -110,13 +114,16 @@ function App() {
   if (step === 'sent' && sent[0]) {
     return <Sent key={sent[0].id} item={sent[0]} onDeleted={deleted} onHome={() => go('home')} />
   }
+  if (step === 'ask') return <Ask />
   return (
     <Home
+      askedBy={askedBy}
       draft={draft}
       sent={sent}
       withSample={step === 'sample' ? 'document' : step === 'sample-code' ? 'code' : null}
       onStart={start}
-      onContinue={() => go('read')}
+      onAsk={() => go('ask')}
+      onContinue={() => { if (askedBy) change({ askedBy }); go('read') }}
       onThrowAway={() => replaceDraft(null)}
       onDeleted={deleted}
     />
