@@ -112,10 +112,15 @@ function findHeadings(lines: string[]): Heading[] {
   return found
 }
 
+/** "TL;DR" is in capitals in any document, so it doesn't tell us how this one writes its headings. */
+const isAbbreviation = ({ kind, text }: Heading) => kind === 'capitals' && text.replace(/\P{L}/gu, '').length < 5
+
 /** One document uses one kind of heading for its sections. Pick the clearest kind it uses at least twice. */
 function sectionHeadings(all: Heading[]): Heading[] {
   for (const kind of ['marked', 'numbered', 'named', 'bold', 'capitals', 'short'] as const) {
-    const ofKind = all.filter((heading) => heading.kind === kind)
+    if (kind === 'capitals' && all.filter((heading) => heading.kind === kind && !isAbbreviation(heading)).length < 2) continue
+    // A line in capitals is a short line too.
+    const ofKind = all.filter((heading) => heading.kind === kind || (kind === 'short' && heading.kind === 'capitals'))
     if (ofKind.length < 2) continue
     const levels = [...new Set(ofKind.map((heading) => heading.level))].sort((a, b) => a - b)
     const level = levels.find((l) => ofKind.filter((heading) => heading.level === l).length >= 2)
@@ -132,6 +137,18 @@ function firstWords(text: string): string {
   const some = words.slice(0, 7).join(' ')
   const short = some.length > 60 ? `${some.slice(0, 57).trimEnd()}…` : some
   return words.length > 7 && !short.endsWith('…') ? `${short.replace(/[,;:.]$/, '')}…` : short.replace(/[,;:]$/, '')
+}
+
+/**
+ * A piece with no heading of its own is named by its first words. When those are a line by
+ * themselves, like "Summary:" or "Hi team,", the line moves up, so nobody reads it twice.
+ */
+function named(piece: string): Section {
+  const text = piece.trim()
+  const heading = firstWords(text)
+  const line = text.slice(0, Math.max(0, text.indexOf('\n\n')))
+  const movesUp = /^(?:\*\*|__)?[\p{L}\p{N}]/u.test(line) && !BULLET.test(line) && plainHeading(line).replace(/[,;:]$/, '') === heading
+  return { heading, text: movesUp ? text.slice(line.length).trim() : text }
 }
 
 /** Cuts text at paragraphs into pieces of roughly PART words. A giant paragraph is cut at sentences. */
@@ -211,16 +228,14 @@ export function splitDocument(raw: string): SplitDocument {
 
   let sections: Section[]
   if (headings.length < 2) {
-    sections = pieces(lines.slice(start).join('\n').trim())
-      .filter((piece) => piece.trim())
-      .map((piece) => ({ heading: firstWords(piece), text: piece.trim() }))
+    sections = pieces(lines.slice(start).join('\n').trim()).filter((piece) => piece.trim()).map(named)
   } else {
     sections = headings.map((heading, i) => ({
       heading: heading.text,
       text: lines.slice(heading.line + heading.size, headings[i + 1]?.line).join('\n').trim(),
     }))
     const beforeFirst = lines.slice(start, headings[0]!.line).join('\n').trim()
-    if (countWords(beforeFirst) >= 25) sections.unshift({ heading: firstWords(beforeFirst), text: beforeFirst })
+    if (countWords(beforeFirst) >= 25) sections.unshift(named(beforeFirst))
     else if (beforeFirst) sections[0]!.text = `${beforeFirst}\n\n${sections[0]!.text}`.trim()
 
     // A heading with nothing under it belongs to the one after it.
