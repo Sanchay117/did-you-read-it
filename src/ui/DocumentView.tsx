@@ -69,9 +69,9 @@ export function DocumentView({ title, sections, seconds, cut, cutNames = [], not
               {times && (
                 <li>
                   Our server noted when they opened the document ({clock.format(new Date(times.opened))}) and when they sent
-                  it ({clock.format(new Date(times.sent))}), so the total can’t be longer than that. The time for each
-                  section{cutNames.length > 0 && ', and what the cut ones are called,'} comes from their own browser, and our
-                  server can’t check it.
+                  it ({clock.format(new Date(times.sent))}). The total can’t be longer than that, plus 10 seconds for a slow
+                  connection. The time for each section{cutNames.length > 0 && ', and what the cut ones are called,'} comes
+                  from their own browser, and our server can’t check it.
                 </li>
               )}
               <li>
@@ -79,7 +79,7 @@ export function DocumentView({ title, sections, seconds, cut, cutNames = [], not
                 a minute, the speed of scanning a page for one word. Your own time uses the average, {AVERAGE_SPEED} words a minute.
                 Both come from <a href={STUDY} target="_blank" rel="noreferrer">a 2019 study of reading speed</a>.
               </li>
-              <li>After sending, nobody can change the result, and that includes the sender.</li>
+              <li>After sending, nobody can change the result, and that includes the sender. They can start over and send you a new link, and we can’t tell you if they did.</li>
               <li>Nobody is timing you.</li>
             </ul>
           ) : (
