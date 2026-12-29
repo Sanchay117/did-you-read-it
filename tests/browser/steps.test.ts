@@ -17,6 +17,8 @@ test('paste, read, cut, send, open, delete', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Cut what I didn’t read' }).click()
   await expect(page.locator('.sections > li')).toHaveCount(2)
   await expect(page.locator('.slip')).toContainText('Both sections were open long enough to read.')
+  await expect(page.locator('.slip')).toContainText('You cut 1 section. They will see only its name.')
+  await expect(page.locator('.cut-names')).toHaveText('Cut before sending:Details')
   await page.getByLabel('Add one line in your own words').fill('I wrote this by hand.')
   const link = await getLink(page)
 
@@ -28,9 +30,15 @@ test('paste, read, cut, send, open, delete', async ({ page, context }) => {
   await expect(reader.locator('.slip')).toContainText('They cut 1 section before sending.')
   await expect(reader.getByText('I wrote this by hand.')).toBeVisible()
   await expect(reader.getByText('Added by the sender. We didn’t measure this.')).toBeVisible()
+  await expect(reader.getByText('The time for each section, and what the cut ones are called, comes from their own browser, and our server can’t check it.')).toBeVisible()
   await section(reader, 'Cost').click()
   await expect(reader.getByText('It costs 40 dollars a month.')).toBeVisible()
-  await expect(reader.getByText('Details')).toHaveCount(0)
+
+  // They know what is missing, and its text never left the sender's browser.
+  await expect(reader.locator('.cut-names')).toHaveText('Cut before sending:Details')
+  await expect(section(reader, 'Details')).toHaveCount(0)
+  await reader.getByRole('button', { name: 'Open all sections' }).click()
+  await expect(reader.getByText('Detail number')).toHaveCount(0)
   await expectNoSidewaysScroll(reader)
 
   // The sender takes it back.

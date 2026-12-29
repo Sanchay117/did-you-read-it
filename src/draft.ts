@@ -76,6 +76,12 @@ export const secondsOf = (draft: Draft) =>
 export const keptOf = (draft: Draft) =>
   draft.cut ? cutFor(wordsOf(draft), secondsOf(draft)).kept : draft.sections.map((_, i) => i)
 
+/** What the sections that don't go in the link are called. The reader sees these names, so the sender sees them first. */
+export function cutNamesOf(draft: Draft): string[] {
+  const kept = keptOf(draft)
+  return draft.sections.flatMap(({ heading }, i) => (kept.includes(i) ? [] : [heading]))
+}
+
 /** Tells our server that reading has started. Safe to call again if it failed. */
 export async function noteStart(draft: Draft): Promise<Pick<Draft, 'id' | 'notedAt'>> {
   const id = await startReading(draft.secret, await fingerprints(draft.key, draft.sections))
@@ -100,8 +106,10 @@ export async function send(draft: Draft): Promise<SentItem> {
   if (!id) throw new ServerTrouble('unreachable', 'the start was never noted')
   const kept = keptOf(draft)
   const seconds = secondsOf(draft)
+  const cutNames = cutNamesOf(draft)
   const body = await lock(key, id, {
     title, note: draft.note.trim(), sample: draft.sample, sections: kept.map((i) => draft.sections[i]!),
+    ...(cutNames.length && { cutNames }),
   })
   if (draft.timed) await wait(secondsUnconfirmed(draft))
   try {

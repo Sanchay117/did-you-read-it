@@ -51,14 +51,15 @@ function sayOpened(inks: Ink[]): string {
 
 /** The words on the yellow slip. The sender reads "You", the reader reads "They", and the facts are the same. */
 export function slipFor({ words, seconds, cut }: Facts, by: 'You' | 'They'): SlipText {
-  const cutText = `${by} cut ${cut} section${cut === 1 ? '' : 's'} before sending.`
+  const cutText = `${by} cut ${cut} section${cut === 1 ? '' : 's'}`
   return {
     spent: seconds
       ? together(`${by} spent ${sayTime(sum(seconds))} on\u00a0this.`)
       : by === 'You' ? 'No time will be shown.' : 'No time is shown here.',
     takes: together(`It will take ${by === 'You' ? 'them' : 'you'} ${sayEstimate(sum(words))}.`),
     opened: seconds ? together(sayOpened(inksOf(words, seconds))) : '',
-    cut: cut ? together(by === 'You' ? cutText.replace(' before sending', '') : cutText) : '',
+    // The sender should know that a name goes along before they press send. It can say a lot, like "Layoffs".
+    cut: cut ? together(by === 'You' ? `${cutText}. They will see only ${cut === 1 ? 'its name' : 'the names'}.` : `${cutText} before sending.`) : '',
   }
 }
 
@@ -70,7 +71,6 @@ export function sideFor(seconds: number, words: number, yet = false): string {
   return together(ink === 'brief' && !yet ? `${time} for ${words} words` : time)
 }
 
-/** What "Cut what I didn't read" would do, before anyone presses it. */
 /**
  * The minutes that cutting saves. People see the time before and after, so 22 and 2 have to make 20.
  * But "less than a minute" is not a number to subtract, and then we count the words that are gone.
@@ -80,6 +80,7 @@ function minutesSaved(before: number, after: number): number {
   return gone && readerMinutes(after) ? readerMinutes(before) - readerMinutes(after) : gone
 }
 
+/** What "Cut what I didn't read" would do, before anyone presses it. */
 export function cutFor(words: number[], seconds: number[]) {
   const inks = inksOf(words, seconds)
   const kept = inks.flatMap((ink, i) => (ink === 'enough' ? [i] : []))

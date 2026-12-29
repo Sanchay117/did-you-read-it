@@ -1,9 +1,9 @@
 /** Step 3: see your own result first, and cut what you didn't read. */
 import { useEffect, useState } from 'preact/hooks'
 import { ServerTrouble } from '../api.ts'
-import { keptOf, secondsOf, secondsUnconfirmed, send, wordsOf, type Draft, type SentItem } from '../draft.ts'
+import { cutNamesOf, keptOf, secondsOf, secondsUnconfirmed, send, wordsOf, type Draft, type SentItem } from '../draft.ts'
 import { cutFor, inksOf, sideFor, slipFor } from '../message.ts'
-import { Sections, Slip, Top, useArrive } from './parts.tsx'
+import { CutNames, Sections, Slip, Top, useArrive } from './parts.tsx'
 
 interface ResultProps {
   draft: Draft
@@ -156,6 +156,7 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
             }))}
           />
         </article>
+          {!leaving && <CutNames names={cutNamesOf(draft)} />}
       </main>
     </>
   )

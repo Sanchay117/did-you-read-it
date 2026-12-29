@@ -71,6 +71,14 @@ describe('we only say what we know', () => {
     }
   })
 
+  test('the sender knows that the names of what they cut go along', () => {
+    const cut = (by: 'You' | 'They', count: number) => plain(slipFor({ words: [400], seconds: [60], cut: count }, by).cut)
+    expect(cut('You', 1)).toBe('You cut 1 section. They will see only its name.')
+    expect(cut('You', 5)).toBe('You cut 5 sections. They will see only the names.')
+    expect(cut('They', 1)).toBe('They cut 1 section before sending.')
+    expect(cut('You', 0)).toBe('')
+  })
+
   test('with the time left out there is no number and no hint', () => {
     const slip = slipFor({ words, seconds: null, cut: 0 }, 'They')
     expect(plain(slip.spent)).toBe('No time is shown here.')

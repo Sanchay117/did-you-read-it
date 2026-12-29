@@ -31,12 +31,14 @@ async function open(): Promise<State> {
     const sealed = await unlock(link.key, link.id, row.body)
     const prints = await fingerprints(link.key, sealed.sections)
     const sameText = prints.length === row.kept.length && prints.every((print, i) => print === row.prints[row.kept[i]!])
+    const cut = row.prints.length - row.kept.length
     return {
       is: 'open',
       document: {
-        ...sealed, sameText,
+        ...sealed, sameText, cut,
         seconds: row.timed && sameText ? row.seconds : null,
-        cut: row.prints.length - row.kept.length,
+        // Our server only knows how many were cut. When the names don't add up to that, we show none.
+        cutNames: sealed.cutNames?.length === cut ? sealed.cutNames : [],
         times: { opened: row.opened_at, sent: row.sent_at },
       },
     }
@@ -78,6 +80,7 @@ function Reader() {
         sections={opened.sections}
         seconds={opened.seconds}
         cut={opened.cut}
+        cutNames={opened.cutNames}
         note={opened.note}
         times={opened.times}
         label={

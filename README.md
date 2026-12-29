@@ -14,7 +14,7 @@ It is for the team lead who gets long plans, reports and tickets from coworkers 
 
 1. **Paste.** Your text is split into sections. No account needed.
 2. **Read.** The page notes which section is open and for how long. The clock stops when you switch tabs, or when nothing moves for a while.
-3. **See your own result first.** Nobody else can. One button, "Cut what I didn't read", drops the sections you never gave time to, and tells you how many minutes that saves your reader.
+3. **See your own result first.** Nobody else can. One button, "Cut what I didn't read", drops the sections you never gave time to, and tells you how many minutes that saves your reader. They see only the names of what you cut.
 4. **Send.** You get a link. Your reader sees the time, the faded sections and the document.
 
 There is no AI in it.
@@ -52,7 +52,7 @@ If you start reading and never send, the text never leaves your browser. We keep
 
 - Time on a page doesn't prove that anyone understood it.
 - You can fake it by opening each section, waiting, and moving the mouse. That takes about as long as reading does.
-- Someone who edits the page's code can move time between sections. They still can't claim more in total than really passed since they started.
+- Someone who edits the page's code can move time between sections, or rename the ones they cut. They still can't claim more in total than really passed since they started. The reader is told that too.
 - If you read it on paper or in another app, we don't know. Say so in your one line, or leave the time out.
 - It only handles text: no pictures, up to 100,000 characters.
 - The reader's minutes are an estimate, at 238 words a minute. People reading in a second language are often slower.
