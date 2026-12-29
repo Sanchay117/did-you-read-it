@@ -19,6 +19,7 @@ render(
     <div class="next-step">
       <a class="button wide-button" href="/#sample">Try sending one</a>
       <p>Use this document or your own. No account needed.</p>
+      <p>Do you get documents like this one? <a href="/#ask">Ask someone to read it first</a></p>
     </div>
   </DocumentView>,
   document.getElementById('app')!,

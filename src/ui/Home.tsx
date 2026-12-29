@@ -1,5 +1,6 @@
 /** Step 1: paste. Also the first thing a visitor sees. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { sayAsked } from '../ask.ts'
 import type { Draft, SentItem } from '../draft.ts'
 import { EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE } from '../example.ts'
 import { readFormatted } from '../paste.ts'
@@ -12,9 +13,12 @@ import { Sections, Slip, Top } from './parts.tsx'
 interface HomeProps {
   draft: Draft | null
   sent: SentItem[]
+  /** Who sent them here to read it first, if someone did. */
+  askedBy: string | null
   /** True when the visitor asked for our sample document. */
   withSample: boolean
   onStart(document: SplitDocument, sample: boolean): void
+  onAsk(): void
   onContinue(): void
   onThrowAway(): void
   onDeleted(item: SentItem): void
@@ -22,7 +26,7 @@ interface HomeProps {
 
 const inWords = (n: number) => n.toLocaleString('en')
 
-export function Home({ draft, sent, withSample, onStart, onContinue, onThrowAway, onDeleted }: HomeProps) {
+export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onContinue, onThrowAway, onDeleted }: HomeProps) {
   const [text, setText] = useState('')
   const [sample, setSample] = useState('')
   const box = useRef<HTMLTextAreaElement>(null)
@@ -60,14 +64,28 @@ export function Home({ draft, sent, withSample, onStart, onContinue, onThrowAway
   return (
     <>
       <Top />
-      <main class="home">
-        <section class="offer">
-          <h1>Send a document with the time you spent reading&nbsp;it.</h1>
-          <p>Whoever opens your link sees how long you really spent, and which sections you never opened.</p>
-          <a class="button" href="/example">See the 38-second example</a>
-        </section>
+      <main class={`home${askedBy ? ' asked' : ''}`}>
+        {askedBy ? (
+          <section class="offer">
+            <h1>{sayAsked(askedBy)}</h1>
+            <p>
+              Paste it below and read it. Then you get a link to send to {askedBy}, which shows how long you
+              spent, and which sections you never opened. You see all of that first, and you can leave the time out.
+            </p>
+            <p class="second"><a href="/example">See what they will get</a></p>
+          </section>
+        ) : (
+          <section class="offer">
+            <h1>Send a document with the time you spent reading&nbsp;it.</h1>
+            <p>Whoever opens your link sees how long you really spent, and which sections you never opened.</p>
+            <div class="choices">
+              <a class="button" href="/example">See the 38-second example</a>
+              <button type="button" class="button outlined" onClick={onAsk}>Ask someone to read it first</button>
+            </div>
+          </section>
+        )}
 
-        <a class="peek" href="/example" tabIndex={-1} aria-hidden="true">
+        {!askedBy && <a class="peek" href="/example" tabIndex={-1} aria-hidden="true">
           <div class="sheet">
             <p class="title">{EXAMPLE_TITLE}</p>
             <Slip text={EXAMPLE_SLIP} />
@@ -77,7 +95,7 @@ export function Home({ draft, sent, withSample, onStart, onContinue, onThrowAway
               }))}
             />
           </div>
-        </a>
+        </a>}
 
         <section class="sheet paste" aria-labelledby="paste-title">
           {draft && (

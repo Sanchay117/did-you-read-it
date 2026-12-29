@@ -24,6 +24,8 @@ export interface Draft {
   cut: boolean
   timed: boolean
   note: string
+  /** Who asked them to read it here first, if someone did. It stays in this browser. */
+  askedBy?: string
 }
 
 export interface SentItem {
@@ -32,6 +34,7 @@ export interface SentItem {
   secret: string
   title: string
   sentAt: string
+  askedBy?: string
 }
 
 function load<T>(name: string): T | null {
@@ -93,7 +96,7 @@ export function secondsUnconfirmed(draft: Draft, now = Date.now()): number {
 const wait = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000))
 
 export async function send(draft: Draft): Promise<SentItem> {
-  const { id, key, secret, title } = draft
+  const { id, key, secret, title, askedBy } = draft
   if (!id) throw new ServerTrouble('unreachable', 'the start was never noted')
   const kept = keptOf(draft)
   const seconds = secondsOf(draft)
@@ -112,7 +115,7 @@ export async function send(draft: Draft): Promise<SentItem> {
     if (!there) throw error
     await unlock(key, id, there.body)
   }
-  return { id, key, secret, title, sentAt: new Date().toISOString() }
+  return { id, key, secret, title, sentAt: new Date().toISOString(), ...(askedBy && { askedBy }) }
 }
 
 export const linkFor = ({ id, key }: Pick<SentItem, 'id' | 'key'>) => `${location.origin}/r#${linkPart(id, key)}`
