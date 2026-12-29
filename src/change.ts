@@ -277,8 +277,12 @@ function readCommit(lines: string[], start: number): { subject: string; end: num
   return { subject: subject.includes('=?') ? '' : subject.slice(0, 120), end }
 }
 
+/** The usual names for tests. They are often the largest file, but they don't say what a change is about. */
+const TEST = /(?:^|\/)(?:tests?|__tests__|specs?|e2e|fixtures|testdata)\/|(?:^|\/)test_|[._-](?:test|spec)s?\.|[a-z\d]Tests?\.\w+$/
+
 function titleFor(sections: Section[], paths: string[]): string {
-  const largest = sections.reduce((a, b) => (linesIn(b) > linesIn(a) ? b : a))
+  const code = sections.filter(({ heading }) => !TEST.test(heading))
+  const largest = (code.length ? code : sections).reduce((a, b) => (linesIn(b) > linesIn(a) ? b : a))
   const rest = sections.length - 1
   return `${visible(shortName(largest.heading, paths))}${rest ? ` and ${rest} more file${rest === 1 ? '' : 's'}` : ''}`
 }

@@ -341,6 +341,22 @@ describe('names', () => {
     expect(read(git('diff', 'main', '--', 'long.ts', 'new.ts')).title).toBe('new.ts and 1 more file')
     expect(read(git('diff', 'main', '--', 'long.ts')).title).toBe('long.ts')
   })
+
+  test('a change isn’t named after its tests, unless there is nothing else in it', () => {
+    const file = (path: string, lines: number) => `--- /dev/null\n+++ b/${path}\n@@ -0,0 +1,${lines} @@\n${'+x\n'.repeat(lines)}`
+    const titleOf = (...files: [string, number][]) => read(files.map(([path, lines]) => file(path, lines)).join('')).title
+    for (const tests of [
+      'tests/pay.ts', 'src/__tests__/pay.tsx', 'spec/pay_spec.rb', 'src/pay.test.mjs', 'pay.spec.ts', 'pay-test.js',
+      'pay_test.go', 'app/test_pay.py', 'src/test/java/PayTest.java', 'src/PayTests.cs', 'e2e/pay.ts', 'pay/testdata/a.json',
+    ]) {
+      expect(titleOf([tests, 90], ['src/charge.ts', 3])).toBe('charge.ts and 1 more file')
+      expect(titleOf([tests, 90])).toBe(tests.split('/').at(-1))
+    }
+    // These only look a little like tests.
+    for (const code of ['src/latest.ts', 'src/contest.ts', 'src/inspector.ts', 'greatest_hits.py', 'src/attestation/key.ts']) {
+      expect(titleOf([code, 90], ['src/pay.ts', 3])).toBe(`${code.split('/').at(-1)} and 1 more file`)
+    }
+  })
 })
 
 test('a section that isn’t a change is shown as it is, and never breaks the page', () => {
