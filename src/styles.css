@@ -211,9 +211,9 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 .sent-list { margin-top: 20px; }
 .sent-list ul { list-style: none; padding: 0; margin-top: 8px; }
 .sent-list li { padding: 8px 0; }
-.sent-list li a { font-weight: 600; }
+.sent-list li a { font-weight: 600; margin-right: 6px; }
 .sent-list .actions { margin-top: 0; }
-.sent-list .help { display: inline; margin-left: 6px; }
+.sent-list .help { display: inline-block; }
 
 @media (min-width: 720px) {
   :root { --side: 36px; }

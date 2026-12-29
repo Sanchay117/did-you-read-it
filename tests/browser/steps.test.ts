@@ -51,7 +51,6 @@ test('paste, read, cut, send, open, delete', async ({ page, context }) => {
   await other.close()
 })
 
-test('after a paste, what we made of it and the next button are on the screen', async ({ page, context }) => {
 test('after a cut, the note and the next button are both on the screen, and you can undo it', async ({ page }) => {
   await startReading(page)
   await page.waitForTimeout(1200)
@@ -66,6 +65,7 @@ test('after a cut, the note and the next button are both on the screen, and you 
   await expect(page.getByRole('button', { name: 'Cut what I didn’t read' })).toBeVisible()
 })
 
+test('after a paste, what we made of it and the next button are on the screen', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/')
   await page.evaluate((words) => navigator.clipboard.writeText(words), PLAN)
@@ -162,6 +162,8 @@ test('copying gives the whole link, and we don’t say “Copied” when it didn
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link)
 
   await page.getByRole('button', { name: 'Send another document' }).click()
+  // The same document can be sent twice, so the list says the time too.
+  await expect(page.locator('.sent-list .help')).toHaveText(/\d[:.]\d\d/)
   await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('refused')) })
   await page.getByRole('button', { name: 'Copy link' }).click()
   await expect(page.getByRole('button', { name: 'Couldn’t copy' })).toBeVisible()
