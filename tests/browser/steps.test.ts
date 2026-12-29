@@ -51,6 +51,20 @@ test('paste, read, cut, send, open, delete', async ({ page, context }) => {
 })
 
 test('after a paste, what we made of it and the next button are on the screen', async ({ page, context }) => {
+test('after a cut, the note and the next button are both on the screen, and you can undo it', async ({ page }) => {
+  await startReading(page)
+  await page.waitForTimeout(1200)
+  await seeResult(page)
+  await page.getByRole('button', { name: 'Cut what I didn’t read' }).click()
+  await expect(page.getByText(/^You spent/)).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: 'Get the link' })).toBeInViewport({ ratio: 1 })
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.locator('.sections > li')).toHaveCount(3)
+  await expect(page.locator('.cut-names')).toHaveCount(0)
+  await expect(page.locator('.slip')).toContainText('2 of 3 sections were never opened.')
+  await expect(page.getByRole('button', { name: 'Cut what I didn’t read' })).toBeVisible()
+})
+
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/')
   await page.evaluate((words) => navigator.clipboard.writeText(words), PLAN)
@@ -108,7 +122,7 @@ test('the last seconds of a section count too', async ({ page }) => {
 test('the time can be left out, and then no number is shown to anyone', async ({ page, context }) => {
   await startReading(page)
   await seeResult(page)
-  await page.getByRole('button', { name: 'Send all 3' }).click()
+  await page.getByRole('button', { name: 'Next, without cutting' }).click()
   await page.getByLabel('Leave the time out').check()
   await expect(page.locator('.slip')).toContainText('No time will be shown.')
   const link = await getLink(page)
@@ -140,7 +154,7 @@ test('copying gives the whole link, and we don’t say “Copied” when it didn
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await startReading(page)
   await seeResult(page)
-  await page.getByRole('button', { name: 'Send all 3' }).click()
+  await page.getByRole('button', { name: 'Next, without cutting' }).click()
   const link = await getLink(page)
   await page.getByRole('button', { name: 'Copy link' }).click()
   await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()

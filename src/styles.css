@@ -146,8 +146,10 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 
 /* Deciding and sending ------------------------------------------------------- */
 
+.pinned { scroll-margin: 12px 0; }
 .next-step { display: flow-root; margin-bottom: 14px; }
 .next-step > p { margin: 10px 0 2px; }
+.next-step > p + .wide-button { margin-top: 16px; }
 .next-step > .quiet { margin-right: 22px; }
 .next-step .done { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; margin: -6px 0 10px; }
 .help { display: block; color: var(--soft); font-size: 15px; line-height: 1.4; font-weight: 400; }
