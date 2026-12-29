@@ -153,6 +153,17 @@ export function Sections({ rows, isOpen, onToggle, after }: SectionsProps) {
   )
 }
 
+/** What the sections that were cut are called, below the ones that are left. The sender and the reader see the same list. */
+export function CutNames({ names }: { names: string[] }) {
+  if (!names.length) return null
+  return (
+    <div class="cut-names">
+      <p>Cut before sending:</p>
+      <ul>{names.map((name) => <li>{name}</li>)}</ul>
+    </div>
+  )
+}
+
 /** Puts a section's line at the top of the screen. Needed because closing a long section above moves everything. */
 export function bringUp(index: number, focus: boolean): void {
   const line = document.getElementById(`section-${index}`)

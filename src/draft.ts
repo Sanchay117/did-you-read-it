@@ -85,6 +85,12 @@ export const secondsOf = (draft: Draft) =>
 export const keptOf = (draft: Draft) =>
   draft.cut ? cutFor(wordsOf(draft), secondsOf(draft)).kept : draft.sections.map((_, i) => i)
 
+/** What the sections that don't go in the link are called. The reader sees these names, so the sender sees them first. */
+export function cutNamesOf(draft: Draft): string[] {
+  const kept = keptOf(draft)
+  return draft.sections.flatMap(({ heading }, i) => (kept.includes(i) ? [] : [heading]))
+}
+
 /**
  * The names of the files that were never opened, for the sender's note. None when the
  * time is left out: the reader's page works them out from the time, so nobody can make them up.
@@ -127,8 +133,10 @@ export async function send(draft: Draft): Promise<SentItem> {
   const seconds = secondsOf(draft)
   const note = draft.note.trim()
   const names = code?.tell ? shortNames(neverOpened(draft), draft) : []
+  const cutNames = cutNamesOf(draft)
   const body = await lock(key, id, {
     title, note, sample: draft.sample, sections: kept.map((i) => draft.sections[i]!),
+    ...(cutNames.length && { cutNames }),
     // Without the time there is no note about files either, and then we don't even say that there was going to be one.
     ...(code && { code: { ...code, tell: names.length > 0 } }),
   })

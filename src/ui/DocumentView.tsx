@@ -6,13 +6,15 @@ import { codeSlipFor, slipFor } from '../message.ts'
 import { AVERAGE_SPEED, SCANNING_SPEED, STUDY } from '../reading.ts'
 import type { Section } from '../split.ts'
 import { AsideList, FilesNote } from './Code.tsx'
-import { bringUp, rowsFor, Sections, sizesOf, Slip, Top } from './parts.tsx'
+import { bringUp, CutNames, rowsFor, Sections, sizesOf, Slip, Top } from './parts.tsx'
 
 interface DocumentViewProps {
   title: string
   sections: Section[]
   seconds: number[] | null
   cut: number
+  /** What the cut sections are called. Our oldest links don't have the names, only how many there were. */
+  cutNames?: string[]
   note?: string
   /** Only there when it is a code change. */
   code?: CodeExtra
@@ -24,12 +26,13 @@ interface DocumentViewProps {
 }
 
 const clock = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-const sayWhen = ({ opened, sent }: { opened: string; sent: string }, what: string) =>
-  `Our server noted when they opened the ${what} (${clock.format(new Date(opened))}) and when they sent it (${clock.format(new Date(sent))}). The time can’t be longer than that.`
+/** What our server knows about the time, and what it can't check. */
+const sayWhen = ({ opened, sent }: { opened: string; sent: string }, what: string, each: string) =>
+  `Our server noted when they opened the ${what} (${clock.format(new Date(opened))}) and when they sent it (${clock.format(new Date(sent))}), so the total can’t be longer than that. The time for each ${each} comes from their own browser, and our server can’t check it.`
 
 const Study = () => <a href={STUDY} target="_blank" rel="noreferrer">a 2019 study of reading speed</a>
 
-export function DocumentView({ title, sections, seconds, cut, note, code, times, label, children }: DocumentViewProps) {
+export function DocumentView({ title, sections, seconds, cut, cutNames = [], note, code, times, label, children }: DocumentViewProps) {
   const isCode = code !== undefined
   const [open, setOpen] = useState<boolean[]>(() => sections.map(() => false))
   const sizes = useMemo(() => sizesOf(sections, isCode), [sections])
@@ -80,7 +83,7 @@ export function DocumentView({ title, sections, seconds, cut, note, code, times,
           <button type="button" class="quiet" onClick={() => setOpen(open.map(() => !allOpen))}>
             {allOpen ? 'Close' : 'Open'} all {isCode ? 'files' : 'sections'}
           </button>
-          {code && <AsideList aside={code.aside} counted={sections.map(patchOf)} />}
+          {code ? <AsideList aside={code.aside} counted={sections.map(patchOf)} /> : <CutNames names={cutNames} />}
         </article>
 
         <section class="about" aria-labelledby="about-title">
@@ -89,7 +92,7 @@ export function DocumentView({ title, sections, seconds, cut, note, code, times,
             <ul class="facts">
               <li>Time on a page doesn’t prove that anyone understood it. We only know which sections were open on their screen, and for how long.</li>
               <li>The clock ran only while a section was open in front of them. It stopped when they left the tab, or when nothing moved for a while.</li>
-              {times && <li>{sayWhen(times, 'document')}</li>}
+              {times && <li>{sayWhen(times, 'document', cutNames.length ? 'section, and what the cut ones are called,' : 'section')}</li>}
               <li>
                 Fast readers aren’t marked down. A section counts as open long enough at anything slower than {SCANNING_SPEED} words
                 a minute, the speed of scanning a page for one word. Your own time uses the average, {AVERAGE_SPEED} words a minute.
@@ -119,7 +122,7 @@ function AboutCode({ timed, times }: { timed: boolean; times: DocumentViewProps[
           <li>Most people read code in their own editor, and we can’t see that. We only know which files were open here, and for how long.</li>
           <li>Time on a file doesn’t prove that anyone understood it. And we don’t say how long it should take: reading speeds come from studies of ordinary text, not of code.</li>
           <li>The clock ran only while a file was open in front of them. It stopped when they left the tab, or when nothing moved for at least 5 minutes. That is longer than for a document, because people stare at code.</li>
-          {times && <li>{sayWhen(times, 'code')}</li>}
+          {times && <li>{sayWhen(times, 'code', 'file')}</li>}
         </>
       ) : (
         <li>Any sender can leave the time out, for example when they read the code in their own editor. No time doesn’t mean no reading.</li>

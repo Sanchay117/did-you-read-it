@@ -3,11 +3,11 @@ import { useEffect, useState } from 'preact/hooks'
 import { ServerTrouble } from '../api.ts'
 import { patchOf } from '../change.ts'
 import {
-  keptOf, neverOpened, secondsOf, secondsUnconfirmed, send, shortNames, type Draft, type SentItem,
+  cutNamesOf, keptOf, neverOpened, secondsOf, secondsUnconfirmed, send, shortNames, type Draft, type SentItem,
 } from '../draft.ts'
 import { codeSlipFor, cutFor, sayNote, slipFor } from '../message.ts'
 import { AsideList } from './Code.tsx'
-import { rowsFor, Sections, sizesOf, Slip, Top, useArrive } from './parts.tsx'
+import { CutNames, rowsFor, Sections, sizesOf, Slip, Top, useArrive } from './parts.tsx'
 
 interface ResultProps {
   draft: Draft
@@ -112,7 +112,7 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
                   <>
                     <button type="button" class="button wide-button" onClick={onBack}>Keep reading</button>
                     <p>No section was open long enough to keep, so there is nothing to cut down to.</p>
-                    <button type="button" class="quiet" onClick={() => setDeciding(false)}>Send it anyway</button>
+                    <button type="button" class="quiet" onClick={() => setDeciding(false)}>Send it as it is</button>
                   </>
                 )}
               </div>
@@ -143,7 +143,8 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
                 </label>
                 {unconfirmed ? (
                   <p class="help">
-                    Our server heard about this read too late to confirm the time, so we leave it out. They will see that there is no time.
+                    Our server only heard about this read later on, maybe because you were offline. So it can’t confirm your
+                    time, and we leave it out. You can use the line above to say how you read it.
                   </p>
                 ) : (
                   <label class="check">
@@ -179,6 +180,7 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
           </div></div>
           <Sections rows={shown.map((i) => ({ ...rows[i]!, leaving: leaving && !kept.includes(i) }))} />
           {code && <AsideList aside={code.aside} counted={sections.map(patchOf)} />}
+          {!leaving && <CutNames names={cutNamesOf(draft)} />}
         </article>
       </main>
     </>

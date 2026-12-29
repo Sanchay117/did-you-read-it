@@ -50,6 +50,22 @@ test('changing the saved time in the browser doesn’t work: our server’s cloc
   await expect(reader.locator('.slip')).toContainText('No time is shown here.')
 })
 
+test('when our server hears about a read too late, the time is left out and the sender knows why', async ({ page }) => {
+  await startReading(page)
+  await seeResult(page)
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('dyri.draft')!).id)
+  await page.evaluate(() => {
+    const draft = JSON.parse(localStorage.getItem('dyri.draft')!)
+    draft.spent = [60_000, 60_000, 60_000] // three minutes of reading before our server's first answer
+    localStorage.setItem('dyri.draft', JSON.stringify(draft))
+  })
+  await page.reload()
+  await expect(page.locator('.slip')).toContainText('No time will be shown.')
+  await expect(page.getByText('maybe because you were offline')).toBeVisible()
+  await expect(page.getByLabel('Leave the time out')).toHaveCount(0)
+  await getLink(page)
+})
+
 test('swapping the text after reading is noticed, and then no time is shown', async ({ page, context }) => {
   await startReading(page)
   await page.waitForTimeout(1500)
@@ -77,7 +93,7 @@ test('pasted code is shown as text and never runs', async ({ page, context }) =>
   ].join('\n')
   await startReading(page, nasty)
   await seeResult(page)
-  await page.getByRole('button', { name: /Send all|Send it anyway/ }).or(page.getByRole('button', { name: 'Get the link' })).first().click()
+  await page.getByRole('button', { name: /Send all|Send it as it is/ }).or(page.getByRole('button', { name: 'Get the link' })).first().click()
   const link = await getLink(page).catch(async () => page.getByLabel('Your link').inputValue())
   const reader = await context.newPage()
   await reader.goto(link)

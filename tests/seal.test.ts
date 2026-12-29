@@ -69,6 +69,17 @@ test('the locked text gives nothing away', async () => {
   expect(await lock(key, id, document)).not.toBe(body)
 })
 
+test('the names of cut sections are locked like the text, and anything else in their place is left out', async () => {
+  const [id, key] = [randomUUID(), newKey()]
+  const cut = { ...document, cutNames: ['Risks', 'Next steps'] }
+  const body = await lock(key, id, cut)
+  expect(await unlock(key, id, body)).toEqual(cut)
+  expect(atob(body.replaceAll('-', '+').replaceAll('_', '/'))).not.toContain('Risks')
+  for (const wrong of ['Risks', [1], [null], { 0: 'Risks' }] as unknown as string[][]) {
+    expect(await unlock(key, id, await lock(key, id, { ...document, cutNames: wrong }))).toEqual(document)
+  }
+})
+
 test('a wrong key, another row, or one changed letter opens nothing', async () => {
   const [id, key] = [randomUUID(), newKey()]
   const body = await lock(key, id, document)

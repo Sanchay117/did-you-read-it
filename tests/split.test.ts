@@ -36,6 +36,22 @@ describe('finding the sections people already wrote', () => {
     expect(headingsOf(`BACKGROUND\n\n${lorem(30)}\n\nNEXT STEPS\n\n${lorem(30)}`)).toEqual(['BACKGROUND', 'NEXT STEPS'])
   })
 
+  test('"TL;DR" is a heading like the plain ones around it', () => {
+    const text = `Moving the billing job\n\nTL;DR\n\n${lorem(40)}\n\nCurrent state\n\n${lorem(40)}\n\nNext steps\n\n${lorem(40)}`
+    const doc = splitDocument(text)
+    expect(doc.title).toBe('Moving the billing job')
+    expect(doc.sections.map((s) => s.heading)).toEqual(['TL;DR', 'Current state', 'Next steps'])
+    expect(doc.sections[0]!.text).not.toContain('TL;DR')
+    // Two short words in capitals don't mean that all its headings are.
+    expect(headingsOf(text.replace('Next steps', 'KPIS'))).toEqual(['TL;DR', 'Current state', 'KPIS'])
+    expect(headingsOf(text.replace('TL;DR', 'SUMMARY'))).toEqual(['SUMMARY', 'Current state', 'Next steps'])
+  })
+
+  test('small headings under capital ones stay in their section', () => {
+    const text = `BACKGROUND\n\nWhy now\n\n${lorem(30)}\n\nWho asked\n\n${lorem(30)}\n\nCOST\n\n${lorem(30)}\n\nNEXT STEPS\n\n${lorem(30)}`
+    expect(headingsOf(text)).toEqual(['BACKGROUND', 'COST', 'NEXT STEPS'])
+  })
+
   test('underlined headings', () => {
     expect(headingsOf(`Plan\n====\n\nWhy\n---\n${lorem(30)}\n\nHow\n---\n${lorem(30)}`)).toEqual(['Why', 'How'])
   })
@@ -64,6 +80,16 @@ describe('text with no headings', () => {
     expect(sections.length).toBeGreaterThan(2)
     expect(sections.length).toBeLessThan(9)
     expect(sections[0]!.heading).toMatch(/^Paragraph 1 starts here/)
+  })
+
+  test('a line that becomes the name of its section is not said twice', () => {
+    const [first] = splitDocument(`Summary:\n\n${lorem(40)}\n\n## One\n\n${lorem(30)}\n\n## Two\n\n${lorem(30)}`).sections
+    expect(first!.heading).toBe('Summary')
+    expect(first!.text).toMatch(/^This is sentence number 1 /)
+    // A list, a table or code keeps its first line, because it is part of what is there.
+    for (const start of ['- Buy milk\n- Buy eggs', '- Buy milk\n\n- Buy eggs', '| Item |\n|---|\n| Desk |', '```\nnpm ci\n```', '> They said so.']) {
+      expect(splitDocument(`${start}\n\n${lorem(60)}`).sections[0]!.text).toContain(start)
+    }
   })
 
   test('one giant paragraph is cut at its sentences', () => {

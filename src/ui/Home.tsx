@@ -70,7 +70,16 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
     if (withSample) void loadSample(withSample)
   }, [withSample])
 
+  // A long text fills the box, and what comes next can be below the screen. Then a paste looks like nothing happened.
+  const justPasted = useRef(false)
+  const actions = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (justPasted.current) actions.current?.scrollIntoView({ block: 'nearest' })
+    justPasted.current = false
+  }, [text])
+
   const paste = (event: ClipboardEvent) => {
+    justPasted.current = true
     const area = box.current
     const plain = event.clipboardData?.getData('text/plain') ?? ''
     if (!area) return
@@ -134,7 +143,10 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
         ) : (
           <section class="offer">
             <h1>Send a document with the time you spent reading&nbsp;it.</h1>
-            <p>Whoever opens your link sees how long you really spent, and which sections you never opened.</p>
+            <p>
+              For team leads who keep getting long documents that the sender never read. Here, each one shows how long
+              they really spent, and which sections they never opened.
+            </p>
             <div class="choices">
               <a class="button" href="/example">See the 38-second example</a>
               <button type="button" class="button outlined" onClick={onAsk}>Ask someone to read it first</button>
@@ -182,7 +194,7 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
               <Words text={`For a code change, ${COPY_CHANGE}. Or put \`.diff\` right after the number in a GitHub pull request’s link, and copy that whole page.`} />
             </p>
           )}
-          <div class="actions">
+          <div class="actions" ref={actions}>
             <p id="paste-summary" role="status">{summary}</p>
             {!text && <button type="button" class="quiet" onClick={() => loadSample('document')}>Use our sample</button>}
             {change && (
