@@ -50,7 +50,16 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
     if (withSample) void loadSample()
   }, [withSample])
 
+  // A long text fills the box, and what comes next can be below the screen. Then a paste looks like nothing happened.
+  const pasted = useRef(false)
+  const actions = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (pasted.current) actions.current?.scrollIntoView({ block: 'nearest' })
+    pasted.current = false
+  }, [text])
+
   const paste = (event: ClipboardEvent) => {
+    pasted.current = true
     const area = box.current
     const formatted = readFormatted(
       event.clipboardData?.getData('text/html') ?? '', event.clipboardData?.getData('text/plain') ?? '',
@@ -118,7 +127,7 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
             onInput={(event) => setText(event.currentTarget.value)}
             onPaste={paste}
           />
-          <div class="actions">
+          <div class="actions" ref={actions}>
             <p id="paste-summary" role="status">
               {tooLong
                 ? <strong>That is {inWords(text.length)} characters. We take up to {inWords(MOST_CHARACTERS)}, about 40 pages. Send it in parts.</strong>

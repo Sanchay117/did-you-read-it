@@ -50,6 +50,17 @@ test('paste, read, cut, send, open, delete', async ({ page, context }) => {
   await other.close()
 })
 
+test('after a paste, what we made of it and the next button are on the screen', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/')
+  await page.evaluate((words) => navigator.clipboard.writeText(words), PLAN)
+  // Click at the top of the box: a smaller laptop shows no more of it than that.
+  await page.getByRole('textbox', { name: 'Paste your document' }).click({ position: { x: 60, y: 12 } })
+  await page.keyboard.press('ControlOrMeta+V')
+  await expect(page.getByText(/^3 sections, about \d minutes to read\.$/)).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: 'Start reading' })).toBeInViewport({ ratio: 1 })
+})
+
 test('the example opens without asking any server', async ({ page, baseURL }) => {
   const asked: string[] = []
   page.on('request', (request) => { if (!request.url().startsWith(baseURL!)) asked.push(request.url()) })
