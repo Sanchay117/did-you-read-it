@@ -81,7 +81,7 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
               Paste it below and read it. Then you get a link to send to {askedBy}, which shows how long you
               spent, and which sections you never opened. You see all of that first, and you can leave the time out.
             </p>
-            <p class="second"><a href="/example">See what they will get</a></p>
+            <p class="second"><a href="/example">See what {askedBy} will get</a></p>
           </section>
         ) : (
           <section class="offer">

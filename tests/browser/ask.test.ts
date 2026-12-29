@@ -15,9 +15,10 @@ test('Priya asks, the other person reads it here, and Priya gets the result', as
   await page.getByRole('button', { name: 'Ask someone to read it first' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   await expect(page.getByLabel('Your link')).toHaveCount(0)
+  await expect(page.getByText('Then you get a link to send them.')).toBeVisible()
   await check(page)
   await page.getByLabel('Your name').fill('Priya')
-  await expect(page.locator('.slip')).toHaveText('Priya asked you to read this here before you send it.')
+  await expect(page.locator('.slip')).toHaveText('Priya asked you to read your document here first.')
   await check(page)
   await page.getByRole('button', { name: 'Copy link' }).click()
   await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
@@ -29,7 +30,8 @@ test('Priya asks, the other person reads it here, and Priya gets the result', as
   const asked: string[] = []
   sender.on('request', (request) => asked.push(request.url() + (request.postData() ?? '') + JSON.stringify(request.headers())))
   await sender.goto(ask)
-  await expect(sender.getByRole('heading', { level: 1 })).toHaveText('Priya asked you to read this here before you send it.')
+  await expect(sender.getByRole('heading', { level: 1 })).toHaveText('Priya asked you to read your document here first.')
+  await expect(sender.getByRole('link', { name: 'See what Priya will get' })).toBeVisible()
   await check(sender)
   await sender.getByRole('textbox', { name: 'Paste your document' }).fill(PLAN)
   await sender.getByRole('button', { name: 'Start reading' }).click()
@@ -60,7 +62,7 @@ test('a broken ask link is just the first page', async ({ page }) => {
 
 test('a name is only ever text', async ({ page }) => {
   await page.goto(`/#asked-by=${encodeURIComponent('<img src=x onerror=alert(1)>')}`)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('<img src=x onerror=alert(1)> asked you to read this here before you send it.')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('<img src=x onerror=alert(1)> asked you to read your document here first.')
   await expect(page.locator('h1 img')).toHaveCount(0)
 })
 

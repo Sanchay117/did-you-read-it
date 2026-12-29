@@ -27,4 +27,4 @@ export function readAskPart(part: string): string | null {
   }
 }
 
-export const sayAsked = (name: string) => `${name} asked you to read this here before you send it.`
+export const sayAsked = (name: string) => `${name} asked you to read your document here first.`

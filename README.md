@@ -8,7 +8,7 @@ It is for the team lead who gets long plans, reports and tickets from coworkers 
 
 ## How it works
 
-**If you get the documents,** press "Ask someone to read it first". You type your name and get a link to send. Whoever opens it sees "Priya asked you to read this here before you send it."
+**If you get the documents,** press "Ask someone to read it first". You type your name and get a link to send. Whoever opens it sees "Priya asked you to read your document here first."
 
 **If you send one,** there are four steps:
 
