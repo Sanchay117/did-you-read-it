@@ -86,7 +86,10 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
         ) : (
           <section class="offer">
             <h1>Send a document with the time you spent reading&nbsp;it.</h1>
-            <p>Whoever opens your link sees how long you really spent, and which sections you never opened.</p>
+            <p>
+              For team leads who keep getting long documents that the sender never read. Here, each one shows how long
+              they really spent, and which sections they never opened.
+            </p>
             <div class="choices">
               <a class="button" href="/example">See the 38-second example</a>
               <button type="button" class="button outlined" onClick={onAsk}>Ask someone to read it first</button>
