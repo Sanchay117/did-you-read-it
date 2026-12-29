@@ -18,8 +18,8 @@ export interface Facts {
 export interface SlipText {
   spent: string
   takes: string
-  opened: string
-  cut: string
+  /** The smaller lines below those two, in this order. */
+  small: string[]
 }
 
 export const sum = (list: number[]) => list.reduce((a, b) => a + b, 0)
@@ -49,17 +49,26 @@ function sayOpened(inks: Ink[]): string {
   return `${every} were open long enough to read.`
 }
 
+/** After a cut. "All 3 sections were open long enough" would sound like praise for a document with half of it gone. */
+function sayRest(inks: Ink[]): string {
+  if (inks.some((ink) => ink !== 'enough')) return sayOpened(inks)
+  return inks.length === 1 ? 'The other one was open long enough to read.' : `The other ${inks.length} were open long enough to read.`
+}
+
 /** The words on the yellow slip. The sender reads "You", the reader reads "They", and the facts are the same. */
 export function slipFor({ words, seconds, cut }: Facts, by: 'You' | 'They'): SlipText {
-  const cutText = `${by} cut ${cut} section${cut === 1 ? '' : 's'}`
+  const inks = seconds && inksOf(words, seconds)
+  const cutText = `${by} cut ${cut} of ${words.length + cut} sections`
   return {
     spent: seconds
       ? together(`${by} spent ${sayTime(sum(seconds))} on\u00a0this.`)
       : by === 'You' ? 'No time will be shown.' : 'No time is shown here.',
     takes: together(`It will take ${by === 'You' ? 'them' : 'you'} ${sayEstimate(sum(words))}.`),
-    opened: seconds ? together(sayOpened(inksOf(words, seconds))) : '',
-    // The sender should know that a name goes along before they press send. It can say a lot, like "Layoffs".
-    cut: cut ? together(by === 'You' ? `${cutText}. They will see only ${cut === 1 ? 'its name' : 'the names'}.` : `${cutText} before sending.`) : '',
+    small: [
+      // The sender should know that a name goes along before they press send. It can say a lot, like "Layoffs".
+      cut ? (by === 'You' ? `${cutText}. They will see only ${cut === 1 ? 'its name' : 'the names'}.` : `${cutText} before sending.`) : '',
+      inks ? (cut ? sayRest(inks) : sayOpened(inks)) : '',
+    ].filter(Boolean).map(together),
   }
 }
 
