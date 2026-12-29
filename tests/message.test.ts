@@ -34,6 +34,14 @@ describe('the 38-second example is true to our own rules', () => {
   })
 })
 
+test('the minutes saved fit the two numbers people see, also when less than a minute is left', () => {
+  const saves = (kept: number, cut: number) => plain(cutFor([kept, cut], [999, 0]).saves)
+  expect(saves(476, 4760)).toBe('Saves them about 20 minutes.') // about 22 becomes about 2
+  expect(saves(170, 230)).toBe('Saves them about 1 minute.') // about 2 becomes less than one
+  expect(saves(40, 480)).toBe('Saves them about 2 minutes.') // about 2 becomes a few words
+  expect(saves(170, 100)).toBe('Saves them less than a minute.') // about 1 becomes less than one
+})
+
 describe('we only say what we know', () => {
   const opened = (list: number[]) => plain(slipFor({ words: list.map(() => 400), seconds: list, cut: 0 }, 'They').opened)
   test.each([
