@@ -13,7 +13,7 @@ describe('the link that asks someone to read it first', () => {
   })
 
   it('says it the way we promised', () => {
-    expect(sayAsked('Priya')).toBe('Priya asked you to read this here before you send it.')
+    expect(sayAsked('Priya')).toBe('Priya asked you to read your document here first.')
   })
 
   it('keeps a name to one short line, with nothing that turns text around', () => {

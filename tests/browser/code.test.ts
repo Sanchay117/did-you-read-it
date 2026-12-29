@@ -189,6 +189,23 @@ test('one changed line: every file was opened, so there is nothing to tell', asy
   await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible()
 })
 
+test('the note can be taken out again, and then nobody sees one', async ({ page, context, isMobile }) => {
+  await startOnChange(page, CHANGE)
+  await seeResult(page)
+  await page.getByRole('button', { name: 'Tell them what I didn’t open' }).click()
+  await expect(page.getByText(/^You spent/)).toBeInViewport({ ratio: 1 })
+  // A phone has no room for the button too.
+  if (!isMobile) await expect(page.getByRole('button', { name: 'Get the link' })).toBeInViewport({ ratio: 1 })
+  await page.getByRole('button', { name: 'Take it out' }).click()
+  await page.getByRole('button', { name: 'Next, without a note' }).click()
+  await expect(page.locator('.told')).toHaveCount(0)
+  const link = await getLink(page)
+  const reader = await context.newPage()
+  await reader.goto(link)
+  await expect(slip(reader)).toContainText('3 of 4 files were never opened.')
+  await expect(reader.locator('.files-note')).toHaveCount(0)
+})
+
 test('with the time left out there is no note and no hint about any file', async ({ page, context }) => {
   await startOnChange(page, CHANGE)
   await seeResult(page)
@@ -236,7 +253,7 @@ for (const [what, cheat] of CHEATS) {
     cheat(draft)
     await page.evaluate((changed) => localStorage.setItem('dyri.draft', JSON.stringify(changed)), draft)
     await page.reload()
-    await page.getByRole('button', { name: /^Send/ }).click()
+    await page.getByRole('button', { name: /^Next/ }).click()
     const link = await getLink(page)
     const reader = await context.newPage()
     await reader.goto(link)

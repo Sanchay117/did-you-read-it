@@ -24,8 +24,7 @@ export const EXAMPLE_SECTIONS: { heading: string; seconds: number }[] = [
 export const EXAMPLE_SLIP = {
   spent: 'They spent 38\u00a0seconds on\u00a0this.',
   takes: 'It will take you about 22\u00a0minutes.',
-  opened: '11\u00a0of 14\u00a0sections were never opened.',
-  cut: '',
+  small: ['11\u00a0of 14\u00a0sections were never opened.'],
 }
 
 /** The example for code is a real change to this app. These times are made up. */

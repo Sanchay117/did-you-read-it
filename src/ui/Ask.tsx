@@ -17,12 +17,13 @@ export function Ask() {
         <article class="sheet">
           <h1 class="ready" ref={heading} tabIndex={-1}>Ask someone to read it first.</h1>
           <p>
-            Is someone about to send you a long document? Send them this link. They read it here, and what
-            you get shows how long they spent, and which sections they never opened.
+            Is someone about to send you a long document? Ask them to read it here first. They send you back a
+            link, and it shows how long they spent, and which sections they never opened.
           </p>
           <label class="field">
             Your name, so they know who is asking
             <input type="text" autocomplete="given-name" value={typed} onInput={(event) => setTyped(event.currentTarget.value)} />
+            {!name && <span class="help">Then you get a link to send them.</span>}
           </label>
           {name && (
             <>

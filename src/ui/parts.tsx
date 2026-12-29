@@ -31,8 +31,7 @@ export function Slip({ text, children }: { text: SlipText; children?: ComponentC
     <div class="slip">
       <p class="big">{text.spent}</p>
       <p class="big">{text.takes}</p>
-      {text.opened && <p class="small">{text.opened}</p>}
-      {text.cut && <p class="small">{text.cut}</p>}
+      {text.small.map((line) => <p class="small">{line}</p>)}
       {children}
     </div>
   )

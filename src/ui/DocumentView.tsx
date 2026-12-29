@@ -28,7 +28,7 @@ interface DocumentViewProps {
 const clock = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 /** What our server knows about the time, and what it can't check. */
 const sayWhen = ({ opened, sent }: { opened: string; sent: string }, what: string, each: string) =>
-  `Our server noted when they opened the ${what} (${clock.format(new Date(opened))}) and when they sent it (${clock.format(new Date(sent))}), so the total can’t be longer than that. The time for each ${each} comes from their own browser, and our server can’t check it.`
+  `Our server noted when they opened the ${what} (${clock.format(new Date(opened))}) and when they sent it (${clock.format(new Date(sent))}). The total can’t be longer than that, plus 10 seconds for a slow connection. The time for each ${each} comes from their own browser, and our server can’t check it.`
 
 const Study = () => <a href={STUDY} target="_blank" rel="noreferrer">a 2019 study of reading speed</a>
 
@@ -98,7 +98,7 @@ export function DocumentView({ title, sections, seconds, cut, cutNames = [], not
                 a minute, the speed of scanning a page for one word. Your own time uses the average, {AVERAGE_SPEED} words a minute.
                 Both come from <Study />.
               </li>
-              <li>After sending, nobody can change the result, and that includes the sender.</li>
+              <li>After sending, nobody can change the result, and that includes the sender. They can start over and send you a new link, and we can’t tell you if they did.</li>
               <li>Nobody is timing you.</li>
             </ul>
           ) : (
@@ -128,7 +128,7 @@ function AboutCode({ timed, times }: { timed: boolean; times: DocumentViewProps[
         <li>Any sender can leave the time out, for example when they read the code in their own editor. No time doesn’t mean no reading.</li>
       )}
       <li>Lines changed are the lines added plus the lines removed. We only know the files they pasted, so compare the number of files with the pull request.</li>
-      <li>After sending, nobody can change the result, and that includes the sender.</li>
+      <li>After sending, nobody can change the result, and that includes the sender. They can start over and send you a new link, and we can’t tell you if they did.</li>
       <li>Nobody is timing you.</li>
     </ul>
   )

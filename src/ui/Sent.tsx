@@ -98,7 +98,7 @@ export function Sent({ item, onDeleted, onHome }: { item: SentItem; onDeleted(it
   )
 }
 
-const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+const clock = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 export function SentList({ items, onDeleted }: { items: SentItem[]; onDeleted(item: SentItem): void }) {
   return (
@@ -107,7 +107,7 @@ export function SentList({ items, onDeleted }: { items: SentItem[]; onDeleted(it
       <ul>
         {items.map((item) => (
           <li key={item.id}>
-            <p><a href={linkFor(item)} target="_blank" rel="noreferrer">{item.title}</a> <span class="help">{day.format(new Date(item.sentAt))}</span></p>
+            <p><a href={linkFor(item)} target="_blank" rel="noreferrer">{item.title}</a> <span class="help">{clock.format(new Date(item.sentAt))}</span></p>
             <p class="actions"><Copy text={linkFor(item)} label="Copy link" /><DeleteLink item={item} onDeleted={onDeleted} /></p>
           </li>
         ))}

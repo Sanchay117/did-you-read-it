@@ -1,5 +1,5 @@
 /** Step 3: see your own result first. Then cut what you didn't read, or say which files you didn't open. */
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { ServerTrouble } from '../api.ts'
 import { patchOf } from '../change.ts'
 import {
@@ -50,6 +50,14 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
     if (unconfirmed && draft.timed) onChange({ timed: false })
   }, [])
 
+  // The next step can be longer than the screen. This shows all of it, or else the note with as much as fits below it.
+  const pinned = useRef<HTMLDivElement>(null)
+  const arrived = useRef(false)
+  useEffect(() => {
+    if (arrived.current) pinned.current?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' })
+    arrived.current = true
+  }, [deciding])
+
   const kept = keptOf(draft)
   const shown = leaving || !draft.cut ? sections.map((_, i) => i) : kept
   const shownSeconds = draft.timed ? kept.map((i) => seconds[i]!) : null
@@ -90,14 +98,14 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
       <main class={`page${isCode ? ' files' : ''}`}>
         <article class="sheet">
           <h1 class="title" ref={heading} tabIndex={-1}>{draft.title}</h1>
-          <div class="rail"><div class="pinned">
+          <div class="rail"><div class="pinned" ref={pinned}>
             <Slip text={slip} />
             {deciding && isCode ? (
               <div class="next-step">
                 <button type="button" class="button wide-button" onClick={() => tell(true)}>Tell them what I didn’t open</button>
                 <p>Puts a note at the top of their page.</p>
                 <button type="button" class="quiet" onClick={onBack}>Keep reading</button>
-                <button type="button" class="quiet" onClick={() => setDeciding(false)}>Send without a note</button>
+                <button type="button" class="quiet" onClick={() => setDeciding(false)}>Next, without a note</button>
               </div>
             ) : deciding ? (
               <div class="next-step">
@@ -106,13 +114,13 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
                     <button type="button" class="button wide-button" onClick={cut}>Cut what I didn’t read</button>
                     <p>Leaves {plan.kept.length} of {sizes.length} sections. {plan.saves}</p>
                     <button type="button" class="quiet" onClick={onBack}>Keep reading</button>
-                    <button type="button" class="quiet" onClick={() => setDeciding(false)}>Send all {sizes.length}</button>
+                    <button type="button" class="quiet" onClick={() => setDeciding(false)}>Next, without cutting</button>
                   </>
                 ) : (
                   <>
                     <button type="button" class="button wide-button" onClick={onBack}>Keep reading</button>
                     <p>No section was open long enough to keep, so there is nothing to cut down to.</p>
-                    <button type="button" class="quiet" onClick={() => setDeciding(false)}>Send it as it is</button>
+                    <button type="button" class="quiet" onClick={() => setDeciding(false)}>Next: get the link</button>
                   </>
                 )}
               </div>
@@ -120,7 +128,7 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
               <div class="next-step">
                 {draft.cut && (
                   <p class="done" role="status">
-                    <strong>{plan.saves}</strong> <button type="button" class="quiet" onClick={putBack}>Put them back</button>
+                    <strong>{plan.saves}</strong> <button type="button" class="quiet" onClick={putBack}>Undo</button>
                   </p>
                 )}
                 {code?.tell && never.length > 0 && (
@@ -139,7 +147,7 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
                     onInput={(event) => onChange({ note: event.currentTarget.value })}
                     aria-describedby="note-help"
                   />
-                  <span class="help" id="note-help">You can skip this. They’ll see it as your words, for example “{isCode ? 'I read this in my editor.' : 'I wrote this by hand.'}”</span>
+                  <span class="help" id="note-help">You can skip this, or say “{isCode ? 'I read this in my editor.' : 'I wrote this by hand.'}”</span>
                 </label>
                 {unconfirmed ? (
                   <p class="help">

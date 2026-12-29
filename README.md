@@ -8,7 +8,7 @@ It is for the team lead who gets long plans, reports and tickets from coworkers 
 
 ## How it works
 
-**If you get the documents,** press "Ask someone to read it first". You type your name and get a link to send. Whoever opens it sees "Priya asked you to read this here before you send it."
+**If you get the documents,** press "Ask someone to read it first". You type your name and get a link to send. Whoever opens it sees "Priya asked you to read your document here first."
 
 **If you send one,** there are four steps:
 
@@ -27,7 +27,7 @@ A visitor's browser talks straight to the database, so our own code can't be the
 
 | Someone tries to | What stops them |
 |---|---|
-| Claim 20 minutes after 1 | The database notes when reading started and when it was sent. The time claimed must fit in between. |
+| Claim 20 minutes after 1 | The database notes when reading started and when it was sent. The time claimed must fit in between, plus 10 seconds for a slow connection. |
 | Change the time later | A sent document can't be updated by anyone. |
 | Delete it, read again and reuse the link | The database picks the link's id, so a deleted link stays dead. |
 | Swap the text after reading an easy one | Fingerprints of every section are stored at the start. If the text doesn't match, the reader is told, and no time is shown. |
@@ -74,7 +74,8 @@ If you start reading and never send, the text never leaves your browser. We keep
 
 - Time on a page doesn't prove that anyone understood it.
 - You can fake it by opening each section, waiting, and moving the mouse. That takes about as long as reading does.
-- Someone who edits the page's code can move time between sections, or rename the ones they cut. They still can't claim more in total than really passed since they started. The reader is told that too.
+- Someone who edits the page's code can move time between sections, or rename the ones they cut. They still can't claim more in total than really passed since they started, plus those 10 seconds. The reader is told that too.
+- Someone can start over and send a better read. Each link shows one read, and we can't tell if there was another one before it.
 - If you read it on paper or in another app, we don't know. Say so in your one line, or leave the time out.
 - A document can have up to 100,000 characters, and no pictures.
 - The reader's minutes are an estimate, at 238 words a minute. People reading in a second language are often slower.

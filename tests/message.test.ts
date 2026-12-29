@@ -32,8 +32,8 @@ describe('the 38-second example is true to our own rules', () => {
     expect(plan.kept).toEqual([0, 7, 13])
     expect(plain(plan.saves)).toBe('Saves them about 20 minutes.')
     const kept = slipFor({ words: plan.kept.map((i) => words[i]!), seconds: plan.kept.map((i) => seconds[i]!), cut: plan.cut }, 'They')
-    expect(plain(Object.values(kept).join(' '))).toBe(
-      'They spent 38 seconds on this. It will take you about 2 minutes. All 3 sections were open long enough to read. They cut 11 sections before sending.',
+    expect(plain(Object.values(kept).flat().join(' '))).toBe(
+      'They spent 38 seconds on this. It will take you about 2 minutes. They cut 11 of 14 sections before sending. The other 3 were open long enough to read.',
     )
   })
 })
@@ -60,7 +60,7 @@ describe('the example for code is a real change to this app, and only its time i
   test('the page shows those counts, and so does the link to it', () => {
     const times = sections.map(({ heading }) => CODE_SECONDS[heading] ?? 0)
     const slip = codeSlipFor({ lines: sections.map(linesIn), seconds: times, aside: aside.length, cut: 0 }, 'They')
-    expect(plain(Object.values(slip).join(' '))).toBe(
+    expect(plain(Object.values(slip).flat().join(' '))).toBe(
       'They spent 38 seconds on this. 1,707 lines changed in 17 files. 13 of 17 files were never opened. 2 more files aren’t counted.',
     )
     expect(plain(sayAside(aside))).toBe('1 lock file and 1 image')
@@ -83,7 +83,7 @@ test('the minutes saved fit the two numbers people see, also when less than a mi
 })
 
 describe('we only say what we know', () => {
-  const opened = (list: number[]) => plain(slipFor({ words: list.map(() => 400), seconds: list, cut: 0 }, 'They').opened)
+  const opened = (list: number[]) => plain(slipFor({ words: list.map(() => 400), seconds: list, cut: 0 }, 'They').small.join(' '))
   test.each([
     [[60], 'It was open long enough to read.'],
     [[3], 'It was open only briefly.'],
@@ -105,24 +105,33 @@ describe('we only say what we know', () => {
   test('never a word about reading or understanding in what we claim', () => {
     for (const by of ['You', 'They'] as const) {
       for (const list of [[0, 0, 0], [3, 0, 60], [60, 60, 60]]) {
-        const all = Object.values(slipFor({ words: [400, 400, 400], seconds: list, cut: 1 }, by)).join(' ')
+        const all = Object.values(slipFor({ words: [400, 400, 400], seconds: list, cut: 1 }, by)).flat().join(' ')
         expect(all).not.toMatch(/didn.t|did not|understood|skimmed|only read/i)
       }
     }
   })
 
+  test('what was cut comes first, so the rest can’t sound like praise for all of it', () => {
+    const small = (by: 'You' | 'They', seconds: number[] | null, cut: number) =>
+      slipFor({ words: (seconds ?? [60, 60]).map(() => 400), seconds, cut }, by).small.map(plain)
+    expect(small('They', [60, 60, 60], 3)).toEqual(['They cut 3 of 6 sections before sending.', 'The other 3 were open long enough to read.'])
+    expect(small('They', [60], 1)).toEqual(['They cut 1 of 2 sections before sending.', 'The other one was open long enough to read.'])
+    expect(small('They', null, 1)).toEqual(['They cut 1 of 3 sections before sending.'])
+    // Our own button never leaves a section that wasn't opened. Someone who edits the page can.
+    expect(small('They', [60, 0], 1)).toEqual(['They cut 1 of 3 sections before sending.', '1 of 2 sections was never opened.'])
+    expect(small('They', [60, 60], 0)).toEqual(['Both sections were open long enough to read.'])
+  })
+
   test('the sender knows that the names of what they cut go along', () => {
-    const cut = (by: 'You' | 'They', count: number) => plain(slipFor({ words: [400], seconds: [60], cut: count }, by).cut)
-    expect(cut('You', 1)).toBe('You cut 1 section. They will see only its name.')
-    expect(cut('You', 5)).toBe('You cut 5 sections. They will see only the names.')
-    expect(cut('They', 1)).toBe('They cut 1 section before sending.')
-    expect(cut('You', 0)).toBe('')
+    const cut = (count: number) => plain(slipFor({ words: [400], seconds: [60], cut: count }, 'You').small[0]!)
+    expect(cut(1)).toBe('You cut 1 of 2 sections. They will see only its name.')
+    expect(cut(5)).toBe('You cut 5 of 6 sections. They will see only the names.')
   })
 
   test('with the time left out there is no number and no hint', () => {
     const slip = slipFor({ words, seconds: null, cut: 0 }, 'They')
     expect(plain(slip.spent)).toBe('No time is shown here.')
-    expect(slip.opened).toBe('')
+    expect(slip.small).toEqual([])
   })
 })
 
@@ -135,7 +144,7 @@ test('what stands at the end of a line', () => {
 
 describe('a code change', () => {
   const slip = (lines: number[], seconds: number[] | null, aside = 0, cut = 0, by: 'You' | 'They' = 'They') =>
-    plain(Object.values(codeSlipFor({ lines, seconds, aside, cut }, by)).filter(Boolean).join(' '))
+    plain(Object.values(codeSlipFor({ lines, seconds, aside, cut }, by)).flat().join(' '))
 
   test('says the time, the size and the files that were never opened', () => {
     const lines = [500, 402, 398, 300, ...Array<number>(19).fill(0)]
@@ -157,7 +166,7 @@ describe('a code change', () => {
     [[9, 0, 0], '2 of 3 files were never opened.'],
     [[1, 1, 1], 'All 3 files were opened.'],
   ])('%j', (seconds, sentence) => {
-    expect(plain(codeSlipFor({ lines: seconds.map(() => 9), seconds, aside: 0, cut: 0 }, 'They').opened)).toBe(sentence)
+    expect(plain(codeSlipFor({ lines: seconds.map(() => 9), seconds, aside: 0, cut: 0 }, 'They').small.join(' '))).toBe(sentence)
   })
 
   test('a file’s line has the two facts, and no opinion about them', () => {
