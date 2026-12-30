@@ -151,6 +151,17 @@ test('a document that is too long says so before you start', async ({ page }) =>
   await expect(page.getByRole('textbox')).toBeFocused()
 })
 
+test('a link on its own is not a document: we say that we can’t open it', async ({ page }) => {
+  await page.goto('/')
+  const box = page.getByRole('textbox', { name: 'Paste your document' })
+  await box.fill(' https://docs.example.com/document/d/1a2b3c/edit?tab=t.0#heading=h.1 \n')
+  await expect(page.locator('#paste-summary')).toHaveText('We can’t open this link. Open it, copy everything, and paste it here.')
+  await page.getByRole('button', { name: 'Start reading' }).press('Enter')
+  await expect(box).toBeFocused()
+  await box.fill('Please read https://docs.example.com/document/d/1a2b3c first.')
+  await expect(page.locator('#paste-summary')).toHaveText('1 section, less than a minute to read.')
+})
+
 test('copying gives the whole link, and we don’t say “Copied” when it didn’t work', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await startReading(page)

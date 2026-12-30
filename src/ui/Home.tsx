@@ -35,6 +35,8 @@ interface Origin {
 
 /** The box ends every line the same way, so we do too. Otherwise a file from Windows looks like something they changed. */
 const inBox = (words: string) => words.replace(/\r\n?/g, '\n')
+/** A link and nothing else. Nobody spends time reading that, and a page like ours isn't allowed to open what is behind it. */
+const isLink = (words: string) => /^\s*https?:\/\/\S+\s*$/i.test(words)
 const inWords = (n: number) => n.toLocaleString('en')
 
 export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onContinue, onThrowAway, onDeleted }: HomeProps) {
@@ -51,7 +53,8 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
 
   const document_ = useMemo(() => splitDocument(text.slice(0, MOST_CHARACTERS)), [text])
   const tooLong = text.length > MOST_CHARACTERS
-  const ready = document_.sections.length > 0 && !tooLong && !file.reading
+  const onlyLink = isLink(text)
+  const ready = document_.sections.length > 0 && !tooLong && !onlyLink && !file.reading
   const isSample = Boolean(origin?.sample) && text === origin?.text
 
   const change = (words: string) => {
@@ -207,6 +210,7 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
               {file.reading ? 'Reading your file…'
                 : file.trouble ? <strong>{file.trouble}</strong>
                 : tooLong ? <strong>That is {inWords(text.length)} characters. We take up to {inWords(MOST_CHARACTERS)}, about 40 pages. Send it in parts.</strong>
+                : onlyLink ? <strong>We can’t open this link. Open it, copy everything, and paste it here.</strong>
                 : ready ? (
                   <>
                     {isSample && <strong>This is our sample document. </strong>}
