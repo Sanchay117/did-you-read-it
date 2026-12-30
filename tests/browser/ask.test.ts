@@ -10,7 +10,7 @@ async function check(page: Page) {
 test('Priya asks, the other person reads it here, and Priya gets the result', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/')
-  await page.getByRole('button', { name: 'Ask someone to read it first' }).click()
+  await page.getByRole('button', { name: 'Ask them to read it first' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   await expect(page.getByLabel('Your link')).toHaveCount(0)
   await expect(page.getByText('Then you get a link to send them.')).toBeVisible()

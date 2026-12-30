@@ -1,4 +1,4 @@
-/** Step 1: paste. Also the first thing a visitor sees. */
+/** Step 1: paste. Also the first thing a visitor sees, and the page where someone checks a document they got. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { sayAsked } from '../ask.ts'
 import type { Draft, SentItem } from '../draft.ts'
@@ -8,8 +8,9 @@ import { findLeftIn, placeIn, type LeftIn } from '../left-in.ts'
 import { readFormatted } from '../paste.ts'
 import { sayEstimate } from '../reading.ts'
 import { MOST_CHARACTERS, splitDocument, wordsIn, type SplitDocument } from '../split.ts'
-import { sayThings, sum } from '../message.ts'
+import { isShort, sayThings, sum, together } from '../message.ts'
 import { LeftInList } from './LeftIn.tsx'
+import { SendBack } from './SendBack.tsx'
 import { SentList } from './Sent.tsx'
 import { Sections, Slip, Top } from './parts.tsx'
 
@@ -18,12 +19,15 @@ interface HomeProps {
   sent: SentItem[]
   /** Who sent them here to read it first, if someone did. */
   askedBy: string | null
+  /** True when this is about a document that someone sent them. Then nothing goes to our server. */
+  checking: boolean
   /** True when the visitor asked for our sample document. */
   withSample: boolean
   onStart(document: SplitDocument, sample: boolean, pdf: boolean): void
   /** Set when they just sent one and want to send another. They know what this is, so they go straight to the box. */
   toBox: boolean
   onAsk(): void
+  onCheck(): void
   onContinue(): void
   onThrowAway(): void
   onDeleted(item: SentItem): void
@@ -43,7 +47,7 @@ const inBox = (words: string) => words.replace(/\r\n?/g, '\n')
 const isLink = (words: string) => /^\s*https?:\/\/\S+\s*$/i.test(words)
 const inWords = (n: number) => n.toLocaleString('en')
 
-export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, onContinue, onThrowAway, onDeleted }: HomeProps) {
+export function Home({ draft, sent, askedBy, checking, withSample, toBox, onStart, onAsk, onCheck, onContinue, onThrowAway, onDeleted }: HomeProps) {
   const [text, setText] = useState('')
   const [origin, setOrigin] = useState<Origin | null>(null)
   /** What is going on with a file: we are reading it, or something is wrong with it. */
@@ -52,6 +56,7 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
   const box = useRef<HTMLTextAreaElement>(null)
   const start = useRef<HTMLButtonElement>(null)
   const picker = useRef<HTMLInputElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const below = useRef<HTMLDivElement>(null)
   const filled = useRef(false)
 
@@ -60,7 +65,9 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
   const onlyLink = isLink(text)
   const ready = document_.sections.length > 0 && !tooLong && !onlyLink && !file.reading
   const isSample = Boolean(origin?.sample) && text === origin?.text
+  const words = sum(document_.sections.map(wordsIn))
   const left = useMemo(() => (ready ? findLeftIn(document_) : []), [document_, ready])
+  const justRead = left.length === 0 && isShort(words)
 
   const change = (words: string) => {
     setText(words)
@@ -75,7 +82,8 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
     setText(from.text)
     setFile({ reading: false })
     box.current?.closest('section')?.scrollIntoView({ block: 'start' })
-    start.current?.focus({ preventScroll: true })
+    const next = start.current ?? below.current
+    next?.focus({ preventScroll: true })
   }
 
   const loadSample = async () => {
@@ -94,7 +102,8 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
   }
 
   useEffect(() => {
-    document.title = 'Did you read it?'
+    document.title = checking ? 'Check a document you got' : 'Did you read it?'
+    if (checking) heading.current?.focus({ preventScroll: true })
     if (withSample) void loadSample()
   }, [withSample])
 
@@ -172,8 +181,16 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
   return (
     <>
       <Top />
-      <main class={`home${askedBy ? ' asked' : ''}`}>
-        {askedBy ? (
+      <main class={`home${askedBy || checking ? ' asked' : ''}`}>
+        {checking ? (
+          <section class="offer">
+            <h1 ref={heading} tabIndex={-1}>Check a document you&nbsp;got.</h1>
+            <p>
+              You see how long it will take you, and what looks left in by mistake. Then you get a polite reply
+              to send back.
+            </p>
+          </section>
+        ) : askedBy ? (
           <section class="offer">
             <h1>{sayAsked(askedBy)}</h1>
             <p>
@@ -191,12 +208,15 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
             </p>
             <div class="choices">
               <a class="button" href="/example">See the 38-second example</a>
-              <button type="button" class="button outlined" onClick={onAsk}>Ask someone to read it first</button>
+              <button type="button" class="button outlined" onClick={onCheck}>Check a document you got</button>
             </div>
+            <p class="second">
+              Is someone about to send you one? <button type="button" class="quiet" onClick={onAsk}>Ask them to read it first</button>
+            </p>
           </section>
         )}
 
-        {!askedBy && <a class="peek" href="/example" tabIndex={-1} aria-hidden="true">
+        {!askedBy && !checking && <a class="peek" href="/example" tabIndex={-1} aria-hidden="true">
           <div class="sheet">
             <p class="title">{EXAMPLE_TITLE}</p>
             <Slip text={EXAMPLE_SLIP} />
@@ -209,32 +229,36 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
         </a>}
 
         <section class="sheet paste" aria-labelledby="paste-title">
-          {draft && (
+          {draft && !checking && (
             <div class="waiting">
               <p>You were reading <strong>{draft.title}</strong>. It is saved in this browser only.</p>
               <button type="button" class="quiet" onClick={onContinue}>Continue reading</button>
               <button type="button" class="quiet" onClick={onThrowAway}>Throw it away</button>
             </div>
           )}
-          <h2 id="paste-title">Paste your document</h2>
+          <h2 id="paste-title">{checking ? 'Paste the document you got' : 'Paste your document'}</h2>
           <p id="paste-help">
-            Then read it here before you send it. It stays in this browser until you do.
+            {checking
+              ? 'It stays in this browser. We never see it, and nobody is told.'
+              : 'Then read it here before you send it. It stays in this browser until you do.'}
           </p>
           <textarea
             ref={box}
             class={over ? 'over' : ''}
             aria-labelledby="paste-title"
-            aria-describedby="paste-help paste-lock paste-summary"
+            aria-describedby={`paste-help ${checking ? '' : 'paste-lock '}paste-summary`}
             spellcheck={false}
             readOnly={file.reading}
             value={text}
             onInput={(event) => change(event.currentTarget.value)}
             onPaste={paste}
           />
-          <p class="help" id="paste-lock">
-            Your text is locked in this browser before it’s sent. The key is only in your link, so we can’t read it.
-          </p>
-          <div class="below" ref={below}>
+          {!checking && (
+            <p class="help" id="paste-lock">
+              Your text is locked in this browser before it’s sent. The key is only in your link, so we can’t read it.
+            </p>
+          )}
+          <div class="below" ref={below} tabIndex={-1}>
           <div class="actions">
             <p id="paste-summary" role="status">
               {file.reading ? 'Reading your file…'
@@ -245,7 +269,8 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
                   <>
                     {isSample && <strong>This is our sample document. </strong>}
                     {document_.sections.length === 1 ? '1 section' : `${document_.sections.length} sections`}
-                    , {sayEstimate(sum(document_.sections.map(wordsIn)))} to read.
+                    {/* Someone who checks a document sees the time on the yellow slip below. */}
+                    <span class={checking ? 'unseen' : ''}>, {sayEstimate(words)} to read</span>.
                     {origin?.note && <span class="help">{origin.note}</span>}
                     {left.length > 0 && <span class="unseen"> {sayThings(left.length)} may be left in by mistake.</span>}
                   </>
@@ -270,28 +295,50 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
               }}
             />
             {text && <button key="clear" type="button" class="quiet" onClick={() => { change(''); box.current?.focus() }}>Clear</button>}
-            <button
-              key="start"
-              ref={start}
-              type="button"
-              class="button"
-              aria-disabled={!ready}
-              onClick={() => (ready ? onStart(document_, isSample, Boolean(origin?.pdf)) : box.current?.focus())}
-            >
-              Start reading
-            </button>
+            {!checking && (
+              <button
+                key="start"
+                ref={start}
+                type="button"
+                class="button"
+                aria-disabled={!ready}
+                onClick={() => (ready ? onStart(document_, isSample, Boolean(origin?.pdf)) : box.current?.focus())}
+              >
+                Start reading
+              </button>
+            )}
           </div>
-          {left.length > 0 && (
-            <div class="mistakes">
-              <h3>Left in by mistake?</h3>
-              <LeftInList lines={left} sections={document_.sections} onGo={select} />
-              <p class="help">Press one to find it in the box, and fix it there. We only look for blanks and for what a chatbot said. A wrong number you only find by reading.</p>
+          {ready && (left.length > 0 || checking) && (
+            <div class={`findings${checking ? ' two' : ''}`}>
+              {checking && (
+                <div class="slip">
+                  <p class="big">{together(`It will take you ${sayEstimate(words)}.`)}</p>
+                  <p class="small">{left.length ? `${sayThings(left.length)} may be left in by mistake.` : justRead ? 'That’s short, so just read it.' : 'We found nothing left in by mistake.'}</p>
+                </div>
+              )}
+              <section class="list" aria-labelledby="left-title">
+                <h3 id="left-title">Left in by mistake?</h3>
+                {left.length > 0 ? <LeftInList lines={left} sections={document_.sections} onGo={select} /> : <p>We found nothing.</p>}
+                <p class="help">
+                  {left.length > 0 && `Press one to find it in the box${checking ? '' : ', and fix it there'}. `}
+                  We only look for blanks and for what a chatbot said. A wrong number you only find by reading.
+                </p>
+              </section>
+              {checking && !justRead && (
+                <section aria-labelledby="back-title">
+                  <h3 id="back-title">Send it back</h3>
+                  <SendBack words={words} left={left} sections={document_.sections} />
+                </section>
+              )}
             </div>
           )}
           </div>
+          {checking && (
+            <p class="ask-too">Is someone about to send you one? <button type="button" class="quiet" onClick={onAsk}>Ask them to read it first</button></p>
+          )}
         </section>
 
-        {sent.length > 0 && <SentList items={sent} onDeleted={onDeleted} />}
+        {!checking && sent.length > 0 && <SentList items={sent} onDeleted={onDeleted} />}
       </main>
     </>
   )

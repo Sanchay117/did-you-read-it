@@ -10,7 +10,7 @@ interface CopyProps {
   label: string
   main?: boolean
   /** A field with the same text, for browsers that only copy what is selected. */
-  field?: RefObject<HTMLInputElement | null>
+  field?: RefObject<HTMLInputElement | HTMLTextAreaElement | null>
 }
 
 export function Copy({ text, label, main = false, field }: CopyProps) {

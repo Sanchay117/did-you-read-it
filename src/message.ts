@@ -138,15 +138,20 @@ export const sayPlace = ({ section, more }: LeftIn, sections: Section[]) =>
 /** So short that asking someone else to read it first would take longer than reading it. */
 export const isShort = (words: number) => readerMinutes(words) <= 2
 
-/** As many as someone wants to read in a chat. */
+/** As many as someone wants to read in a chat, and as long. */
 const IN_A_REPLY = 3
+const LONGEST_QUOTE = 60
 
 /** A polite reply to whoever sent it, to paste in a chat or an email. Empty when it is short and nothing looks wrong: then just read it. */
 export function replyFor(words: number, left: LeftIn[], sections: Section[], link: string): string {
   const takes = `It would take me ${sayEstimate(words)} to read.`
   if (!left.length) return isShort(words) ? '' : `Thanks for sending this. ${takes} Could you read it here first, and cut what I don’t need? ${link}`
   const more = left.length - IN_A_REPLY
-  const quotes = left.slice(0, IN_A_REPLY).map((line) => `- ${sayPlace({ ...line, more: 0 }, sections)}: “${line.parts.join('')}”`)
+  // Only what we found, without the words around it. They know their own document, or they can search for it.
+  const quotes = left.slice(0, IN_A_REPLY).map((line) => {
+    const quote = line.found.join(' … ')
+    return `- ${sayPlace({ ...line, more: 0 }, sections)}: “${quote.length > LONGEST_QUOTE ? `${quote.slice(0, LONGEST_QUOTE).replace(/\W+\w*$/, '')}…` : quote}”`
+  })
   return [
     `Thanks for sending this. Before I read it, could you go through it once more? ${
       left.length === 1 ? 'This looks like it was left in by mistake:' : 'These look like they were left in by mistake:'}`,

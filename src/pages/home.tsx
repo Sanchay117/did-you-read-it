@@ -14,7 +14,7 @@ import { Sent } from '../ui/Sent.tsx'
 import '../styles.css'
 
 /** Or the end of a link that asks someone to read here first. That is the first page too. */
-type Step = 'home' | 'paste' | 'sample' | 'ask' | 'read' | 'result' | 'sent'
+type Step = 'home' | 'paste' | 'sample' | 'check' | 'ask' | 'read' | 'result' | 'sent'
 
 function App() {
   const [draft, setDraft] = useState<Draft | null>(loadDraft)
@@ -116,13 +116,16 @@ function App() {
   if (step === 'ask') return <Ask />
   return (
     <Home
+      key={step === 'check' ? 'check' : 'home'}
       askedBy={askedBy}
+      checking={step === 'check'}
       draft={draft}
       sent={sent}
       toBox={step === 'paste'}
       withSample={step === 'sample'}
       onStart={start}
       onAsk={() => go('ask')}
+      onCheck={() => go('check')}
       onContinue={() => { if (askedBy) change({ askedBy }); go('read') }}
       onThrowAway={() => replaceDraft(null)}
       onDeleted={deleted}

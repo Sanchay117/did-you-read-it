@@ -148,9 +148,15 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 .wavy { background: none; color: inherit; text-decoration: underline wavy #c8102e 1px; text-underline-offset: 4px; text-decoration-skip-ink: none; }
 .place { padding: 0; border: 0; background: none; font-weight: 500; line-height: 1.45; text-align: left; cursor: pointer; }
 .place:hover { background: #f1f4f5; }
-.mistakes { margin-top: 22px; }
-.mistakes h3 { font-size: 19px; line-height: 1.3; font-weight: 650; letter-spacing: -0.01em; }
-.mistakes > .help { margin-top: 6px; }
+.findings { display: grid; gap: 28px 56px; margin-top: 22px; }
+.findings > * { min-width: 0; }
+.findings .slip { margin-top: 0; margin-bottom: 0; }
+.paste .findings textarea { height: 300px; }
+@supports (field-sizing: content) { .paste .findings textarea { height: auto; field-sizing: content; } }
+.findings .link-row { margin-top: 10px; }
+.findings .field { margin: 16px 0 0; }
+.findings h3 { font-size: 19px; line-height: 1.3; font-weight: 650; letter-spacing: -0.01em; }
+.findings h3 + p, .findings section > .help { margin-top: 6px; }
 .left-in { margin: 4px 0 0; padding: 0; list-style: none; }
 .left-in li { padding: 7px 0; }
 .left-here { padding: 0 0 12px; }
@@ -215,6 +221,7 @@ h2:has(button) + .left-here { padding-left: 17px; }
 .offer h1 { font-size: 40px; line-height: 1.04; font-weight: 650; letter-spacing: -0.035em; text-wrap: balance; }
 .offer p { margin: 16px 0 22px; font-size: 18px; line-height: 1.45; max-width: 34em; }
 .choices { display: flex; flex-wrap: wrap; gap: 12px 14px; }
+.offer .second { margin: 10px 0 0; font-size: 17px; }
 .asked .offer { min-width: 0; }
 .asked .offer h1 { max-width: 15em; }
 .peek { display: block; position: relative; height: 372px; margin: 0 var(--side); overflow: hidden; text-decoration: none; }
@@ -230,7 +237,9 @@ h2:has(button) + .left-here { padding-left: 17px; }
 /* A file is being held over the page. */
 .paste textarea.over { background: #fff7d1; border-color: var(--ink); }
 .paste > .help { margin-top: 8px; }
-.below { scroll-margin-bottom: 24px; }
+.paste > .ask-too { margin-top: 34px; }
+.below { scroll-margin: 16px 0 24px; }
+.below:focus-visible { outline: none; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 14px; }
 .actions > p { flex: 1 1 100%; }
 .actions > p:empty { display: none; }
@@ -283,6 +292,9 @@ h2:has(button) + .left-here { padding-left: 17px; }
   .peek .slip { margin-left: -16px; margin-right: -16px; }
   .paste, .sent-list { grid-column: 1 / -1; padding: 36px 44px 40px; }
   .paste textarea { height: 280px; }
+  .findings.two { grid-template: auto 1fr / 1fr 1fr; }
+  .two .list { grid-column: 1; grid-row: 1 / 3; }
+  .two .slip { grid-column: 2; }
   .actions > p { flex: 1 1 0; }
 }
 @media (min-width: 1080px) and (min-height: 800px) {

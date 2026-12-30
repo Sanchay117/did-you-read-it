@@ -182,9 +182,9 @@ describe('our own sample', () => {
     expect(replyFor(words, lines, sections, 'https://example.com/#asked-by=Priya')).toBe([
       'Thanks for sending this. Before I read it, could you go through it once more? These look like they were left in by mistake:',
       '',
-      '- Background and context: “As of my last update, I do not have access to your real customer numbers, so the figures in this…”',
-      '- Goals for the quarter: “…from sign-up to first shared schedule from [insert current number] days to 3 days.”',
-      '- Where customers get stuck: “…where people are most likely to stop. (Source: add the real survey here.)”',
+      '- Background and context: “As of my last update, I do not have access to your real…”',
+      '- Goals for the quarter: “[insert current number]”',
+      '- Where customers get stuck: “(Source: add the real survey here.)”',
       '- and 5 more',
       '',
       'It would take me about 22 minutes to read. If you read it here first, you can also cut what I don’t need: https://example.com/#asked-by=Priya',
@@ -199,7 +199,7 @@ describe('our own sample', () => {
     expect(replyFor(200, lines.slice(1, 2), sections, 'https://example.com')).toBe([
       'Thanks for sending this. Before I read it, could you go through it once more? This looks like it was left in by mistake:',
       '',
-      '- Goals for the quarter: “…from sign-up to first shared schedule from [insert current number] days to 3 days.”',
+      '- Goals for the quarter: “[insert current number]”',
     ].join('\n'))
   })
 })
