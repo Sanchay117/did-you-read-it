@@ -205,6 +205,7 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 }
 /* A file is being held over the page. */
 .paste textarea.over { background: #fff7d1; border-color: var(--ink); }
+.paste > .help { margin-top: 8px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 14px; scroll-margin-bottom: 24px; }
 .actions > p { flex: 1 1 100%; }
 .actions > p:empty { display: none; }

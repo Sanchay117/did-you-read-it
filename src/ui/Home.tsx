@@ -190,13 +190,16 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
             ref={box}
             class={over ? 'over' : ''}
             aria-labelledby="paste-title"
-            aria-describedby="paste-help paste-summary"
+            aria-describedby="paste-help paste-lock paste-summary"
             spellcheck={false}
             readOnly={file.reading}
             value={text}
             onInput={(event) => change(event.currentTarget.value)}
             onPaste={paste}
           />
+          <p class="help" id="paste-lock">
+            Your text is locked in this browser before it’s sent. The key is only in your link, so we can’t read it.
+          </p>
           <div class="actions" ref={actions}>
             <p id="paste-summary" role="status">
               {file.reading ? 'Reading your file…'
