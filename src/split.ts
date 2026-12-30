@@ -182,6 +182,17 @@ function pieces(text: string): string[] {
 
 function cutLongSection(section: Section): Section[] {
   if (countWords(section.text) <= LONGEST_SECTION) return [section]
+  // At its own smaller headings, if it has them.
+  const lines = section.text.split('\n')
+  const inside = sectionHeadings(findHeadings(lines).filter(({ kind }) => kind === 'marked' || kind === 'numbered'))
+  if (inside.length >= 2) {
+    const before = lines.slice(0, inside[0]!.line).join('\n').trim()
+    const smaller = inside.map((heading, i) => ({
+      heading: `${section.heading}: ${heading.text}`,
+      text: lines.slice(heading.line + heading.size, inside[i + 1]?.line).join('\n').trim(),
+    }))
+    return [{ heading: section.heading, text: before }, ...smaller].filter(({ text }) => text).flatMap(cutLongSection)
+  }
   const parts = pieces(section.text)
   const perPart = Math.ceil(parts.length / Math.ceil(countWords(section.text) / (PART * 3)))
   const joined: string[] = []

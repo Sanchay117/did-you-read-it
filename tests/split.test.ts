@@ -92,6 +92,11 @@ describe('text with no headings', () => {
     }
   })
 
+  test('a very long section is cut at its own smaller headings', () => {
+    const doc = splitDocument(`## Results\n\n${lorem(40)}\n\n### Price\n\n${lorem(700)}\n\n### Delivery\n\n${lorem(700)}\n\n## Next steps\n\n${lorem(30)}`)
+    expect(doc.sections.map((s) => s.heading)).toEqual(['Results', 'Results: Price', 'Results: Delivery', 'Next steps'])
+  })
+
   test('one giant paragraph is cut at its sentences', () => {
     const { sections } = splitDocument(lorem(1500))
     expect(sections.length).toBeGreaterThan(4)
