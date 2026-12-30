@@ -22,7 +22,7 @@ render(
   >
     <div class="next-step">
       <a class="button wide-button" href="/#sample-code">Try sending one</a>
-      <p>Use this change or your own. No account needed.</p>
+      <p>Use this change or your own pull request. No account needed.</p>
     </div>
   </DocumentView>,
   document.getElementById('app')!,

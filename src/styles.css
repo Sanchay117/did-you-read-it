@@ -252,6 +252,7 @@ mark { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; 
 .offer h1 { font-size: 40px; line-height: 1.04; font-weight: 650; letter-spacing: -0.035em; text-wrap: balance; }
 .offer p { margin: 16px 0 22px; font-size: 18px; line-height: 1.45; max-width: 34em; }
 .offer .second { margin: 14px 0 0; font-size: 16px; }
+.home:not(.asked) .second a { white-space: nowrap; } /* when someone asked, their name is in it, and that can be long */
 .choices { display: flex; flex-wrap: wrap; gap: 12px 14px; }
 .asked .offer { min-width: 0; }
 .asked .offer h1 { max-width: 15em; }
@@ -259,7 +260,7 @@ mark { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; 
 .peek .sheet { min-height: 100%; }
 .peek .big { font-size: min(36px, 8.4vw); }
 .paste { z-index: 1; box-shadow: 0 -14px 26px -18px rgb(30 40 50 / 0.45); }
-.paste h2, .sent-list h2 { font-size: 26px; line-height: 1.15; font-weight: 650; letter-spacing: -0.025em; }
+.paste h2, .sent-list h2 { font-size: 26px; line-height: 1.15; font-weight: 650; letter-spacing: -0.025em; text-wrap: balance; }
 .paste > p { margin-top: 6px; }
 .paste textarea {
   display: block; width: 100%; height: 230px; margin-top: 14px; padding: 12px 14px; resize: vertical;

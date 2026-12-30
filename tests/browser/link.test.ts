@@ -32,6 +32,22 @@ async function play(page: Page, { status = 200, after }: Played = {}): Promise<s
   return asked
 }
 
+test('the first screen says that pull requests work, and leads straight to the box', async ({ page }) => {
+  await page.goto('/')
+  const way = page.getByRole('link', { name: 'Paste its link' })
+  const title = page.getByRole('heading', { name: 'Paste your document or pull request link' })
+  await expect(way).toBeInViewport({ ratio: 1 })
+  // Twice, because people scroll back up.
+  for (let i = 0; i < 2; i++) {
+    await way.click()
+    await expect(box(page)).toBeFocused()
+    await expect(title).toBeInViewport({ ratio: 1 })
+    await expect(page.getByText('GitHub and GitLab links work.')).toBeInViewport({ ratio: 1 })
+    await box(page).blur()
+    await page.evaluate(() => scrollTo(0, 0))
+  }
+})
+
 test('paste the link, go through the change, send it, and the reviewer sees its real name', async ({ page }) => {
   await page.goto('/')
   const asked = await play(page)

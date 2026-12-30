@@ -55,8 +55,8 @@ const inWords = (n: number) => n.toLocaleString('en')
 
 /** In a terminal, git shows one screen at a time, and copying that loses the rest. On a Mac this copies all of it. */
 const COPY_CHANGE = /^Mac/.test(navigator.platform)
-  ? 'run `git diff main | pbcopy` and paste here'
-  : 'paste everything that `git diff main` shows'
+  ? 'Run `git diff main | pbcopy` and paste here'
+  : 'Paste everything that `git diff main` shows'
 
 export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, onContinue, onThrowAway, onDeleted }: HomeProps) {
   const [text, setText] = useState('')
@@ -134,11 +134,11 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
     if (withSample) void loadSample(withSample)
   }, [withSample])
 
-  useEffect(() => {
-    if (!toBox) return
+  const goToBox = () => {
     box.current?.closest('section')?.scrollIntoView({ block: 'start' })
     box.current?.focus({ preventScroll: true })
-  }, [toBox])
+  }
+  useEffect(() => { if (toBox) goToBox() }, [toBox])
 
   // A file can be dropped anywhere on the page. Otherwise the browser would leave us and open it.
   const takeDropped = useRef(takeFile)
@@ -269,7 +269,9 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
               <a class="button" href="/example">See the 38-second example</a>
               <button type="button" class="button outlined" onClick={onAsk}>Ask someone to read it first</button>
             </div>
-            <p class="second"><a href="/example-code">It works for code changes too</a></p>
+            <p class="second">
+              Got a pull request? <a href="#paste" onClick={goToBox}>Paste its link</a> or <a href="/example-code">see an example</a>
+            </p>
           </section>
         )}
 
@@ -293,7 +295,7 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
               <button type="button" class="quiet" onClick={onThrowAway}>Throw it away</button>
             </div>
           )}
-          <h2 id="paste-title">Paste your document</h2>
+          <h2 id="paste-title">Paste your document{!askedBy && ' or pull request link'}</h2>
           <p id="paste-help">
             Then read it here before you send it. It stays in this browser until you do.
           </p>
@@ -313,7 +315,7 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
           </p>
           {showWays && (
             <p class="help" id="paste-code">
-              <Words text={`For a code change, paste the link of a pull request on GitHub or GitLab. Or ${COPY_CHANGE}.`} />
+              <Words text={`GitHub and GitLab links work. Private ones take one more step. No pull request yet? ${COPY_CHANGE}.`} />
             </p>
           )}
           <div class="actions" ref={actions}>
