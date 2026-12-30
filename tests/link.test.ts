@@ -55,7 +55,7 @@ describe('what comes back', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   /** Stands in for GitHub: one answer for the change, one for the title. */
-  const answer = (change: Response | Error, about: Response | Error = Response.json({ title: 'Say why it was late' })) => {
+  const answer = (change: Response | Error, about: Response | Error | Promise<Response> = Response.json({ title: 'Say why it was late' })) => {
     const asked: { url: string; accept: string }[] = []
     vi.stubGlobal('fetch', async (url: string, { headers }: { headers: { Accept: string } }) => {
       asked.push({ url, accept: headers.Accept })
@@ -81,6 +81,15 @@ describe('what comes back', () => {
       answer(new Response(ONE_LINE), about)
       expect(await load()).toEqual({ text: ONE_LINE, title: expect.any(String) })
     }
+  })
+
+  test('a title that takes too long does not hold up the change', async () => {
+    vi.useFakeTimers()
+    answer(new Response(ONE_LINE), new Promise<Response>(() => {}))
+    const loading = load()
+    await vi.advanceTimersByTimeAsync(2000)
+    vi.useRealTimers()
+    expect(await loading).toEqual({ text: ONE_LINE, title: '' })
   })
 
   test('a title can be anything, and only its words are kept', async () => {

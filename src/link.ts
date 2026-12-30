@@ -63,6 +63,9 @@ export function readLink(words: string): ChangeLink | null {
   return { plain }
 }
 
+/** How long the title may still take once the change itself is here. */
+const TITLE_WAIT = 1500
+
 /** Always the newest version, because they may have pushed something a moment ago. */
 const ask = (url: string, accept: string) =>
   fetch(url, { headers: { Accept: accept }, cache: 'no-cache', signal: AbortSignal.timeout(20_000) })
@@ -84,5 +87,6 @@ export async function loadChange({ site, thing, change, accept, about }: Source,
   const read = readChange(text)
   if (!read) return { trouble: `We can’t read what ${site} sent us.`, plain }
   if ('trouble' in read) return { trouble: sayTrouble(read) }
-  return { text, title: await title }
+  const late = new Promise<string>((done) => setTimeout(done, TITLE_WAIT, ''))
+  return { text, title: await Promise.race([title, late]) }
 }
