@@ -25,6 +25,8 @@ describe('blanks that nobody filled in', () => {
     ['We expect XX% more sign-ups.', 'XX%'],
     ['It starts in Q2 20XX.', '20XX'],
     ['It takes XX days.', 'XX'],
+    ['Last month we repaired XX orders by hand.', 'XX'],
+    ['We answer within XX business days.', 'XX'],
     ['| Platform | [e.g., WordPress, custom] |\n|---|---|\n| Pages | [#] |', '[e.g., WordPress, custom]'],
     ['- [Insert detailed comparison of the top 3 vendors]', '[Insert detailed comparison of the top 3 vendors]'],
     ['- [Lost orders, revenue, support tickets]', '[Lost orders, revenue, support tickets]'],
@@ -103,6 +105,7 @@ describe('what people write on purpose', () => {
     'We sold 20 X-ray machines, and the X axis shows the year.',
     'Phase XX was the last one. Chapter XXX is about whales.',
     'The Roman numeral XXII means 22.',
+    'Women have XX chromosomes.',
     'We will expand this to three more cities next year.',
     'The todo list is on the wall, and we do it all.',
     'If you want to join us, call the front desk.',
@@ -217,6 +220,12 @@ describe('our own sample', () => {
     expect(replyFor(words, [], sections, 'https://example.com')).toBe(
       'Thanks for sending this. It would take me about 22 minutes to read. Could you read it here first, and cut what I don’t need? https://example.com',
     )
+  })
+
+  test('for a few minutes of reading we don’t ask for something shorter', () => {
+    const link = 'https://example.com'
+    expect(replyFor(1200, [], sections, link)).toBe(`Thanks for sending this. It would take me about 5 minutes to read. Could you read it here first, so I know which parts to focus on? ${link}`)
+    expect(replyFor(1200, lines.slice(1, 2), sections, link)).toMatch(/If you read it here first, I’ll also know which parts to focus on: https:\/\/example\.com$/)
   })
 
   test('something short is quicker to read than to send back', () => {

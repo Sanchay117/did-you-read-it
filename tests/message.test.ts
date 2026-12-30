@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE, MISSED } from '../src/example.ts'
 import { findLeftIn } from '../src/left-in.ts'
-import { cutFor, inksOf, noteFor, sayNote, sideFor, skipFor, slipFor, sum } from '../src/message.ts'
+import { cutFor, inksOf, noteFor, sayNote, sideFor, skipFor, slipFor, stopAfter, sum } from '../src/message.ts'
 import { splitDocument, wordsIn } from '../src/split.ts'
 
 const plain = (text: string) => text.replaceAll('\u00a0', ' ')
@@ -175,6 +175,11 @@ describe('we only say what we know', () => {
     expect(plain(slip.spent)).toBe('No time is shown here.')
     expect(slip.small).toEqual([])
   })
+})
+
+test('a title that ends a sentence by itself gets no second full stop', () => {
+  expect(['Team plan', 'Next steps, etc', 'What is NASA'].map(stopAfter)).toEqual(['.', '.', '.'])
+  expect(['Did you read it?', 'We move in May.', 'We don’t have any details about your…', 'The “big one.”'].map(stopAfter)).toEqual(['', '', '', ''])
 })
 
 test('what stands at the end of a line', () => {

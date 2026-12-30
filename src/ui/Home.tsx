@@ -8,7 +8,7 @@ import { findLeftIn, placeIn, type LeftIn } from '../left-in.ts'
 import { readFormatted } from '../paste.ts'
 import { sayEstimate } from '../reading.ts'
 import { MOST_CHARACTERS, splitDocument, wordsIn, type SplitDocument } from '../split.ts'
-import { isShort, sayThings, sum, together } from '../message.ts'
+import { isShort, sayThings, stopAfter, sum, together } from '../message.ts'
 import { LeftInList } from './LeftIn.tsx'
 import { SendBack } from './SendBack.tsx'
 import { SentList } from './Sent.tsx'
@@ -231,7 +231,7 @@ export function Home({ draft, sent, askedBy, checking, withSample, toBox, onStar
         <section class="sheet paste" aria-labelledby="paste-title">
           {draft && !checking && (
             <div class="waiting">
-              <p>You were reading <strong>{draft.title}</strong>. It is saved in this browser only.</p>
+              <p>You were reading <strong>{draft.title}</strong>{stopAfter(draft.title)} It is saved in this browser only.</p>
               <button type="button" class="quiet" onClick={onContinue}>Continue reading</button>
               <button type="button" class="quiet" onClick={onThrowAway}>Throw it away</button>
             </div>

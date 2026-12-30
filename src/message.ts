@@ -141,6 +141,9 @@ export function sayNote(names: string[], all: number): string {
   return named ? before + listed(names.map((name) => `“${name}”`)) + after : before
 }
 
+/** The full stop after a title, unless it already ends in one: "Did you read it?" */
+export const stopAfter = (title: string) => (/[.!?…]["'”’)]*$/.test(title) ? '' : '.')
+
 // Left in by mistake? ----------------------------------------------------------------
 
 export const sayThings = (things: number) => together(count(things, 'thing'))
@@ -151,6 +154,8 @@ export const sayPlace = ({ section, more }: LeftIn, sections: Section[]) =>
 
 /** So short that asking someone else to read it first would take longer than reading it. */
 export const isShort = (words: number) => readerMinutes(words) <= 2
+/** From this many minutes on we ask for something shorter. For less, that would be rude. */
+const LONG = 10
 
 /** As many as someone wants to read in a chat, and as long. */
 const IN_A_REPLY = 3
@@ -159,7 +164,11 @@ const LONGEST_QUOTE = 60
 /** A polite reply to whoever sent it, to paste in a chat or an email. Empty when it is short and nothing looks wrong: then just read it. */
 export function replyFor(words: number, left: LeftIn[], sections: Section[], link: string): string {
   const takes = `It would take me ${sayEstimate(words)} to read.`
-  if (!left.length) return isShort(words) ? '' : `Thanks for sending this. ${takes} Could you read it here first, and cut what I don’t need? ${link}`
+  const isLong = readerMinutes(words) >= LONG
+  if (!left.length) {
+    if (isShort(words)) return ''
+    return `Thanks for sending this. ${takes} Could you read it here first, ${isLong ? 'and cut what I don’t need' : 'so I know which parts to focus on'}? ${link}`
+  }
   const more = left.length - IN_A_REPLY
   // Only what we found, without the words around it. They know their own document, or they can search for it.
   const quotes = left.slice(0, IN_A_REPLY).map((line) => {
@@ -170,6 +179,6 @@ export function replyFor(words: number, left: LeftIn[], sections: Section[], lin
     `Thanks for sending this. Before I read it, could you go through it once more? ${
       left.length === 1 ? 'This looks like it was left in by mistake:' : 'These look like they were left in by mistake:'}`,
     [...quotes, ...(more > 0 ? [`- and ${more} more`] : [])].join('\n'),
-    ...(isShort(words) ? [] : [`${takes} If you read it here first, you can also cut what I don’t need: ${link}`]),
+    ...(isShort(words) ? [] : [`${takes} If you read it here first, ${isLong ? 'you can also cut what I don’t need' : 'I’ll also know which parts to focus on'}: ${link}`]),
   ].join('\n\n')
 }

@@ -3,6 +3,7 @@ import type { RefObject } from 'preact'
 import { useRef, useState } from 'preact/hooks'
 import { deleteDocument } from '../api.ts'
 import { linkFor, type SentItem } from '../draft.ts'
+import { stopAfter } from '../message.ts'
 import { Top, useArrive } from './parts.tsx'
 
 interface CopyProps {
@@ -70,7 +71,7 @@ export function Sent({ item, onDeleted, onHome }: { item: SentItem; onDeleted(it
           <p>
             {askedBy
               ? <><strong>{askedBy}</strong> asked you to read <strong>{item.title}</strong> first. Send them this link.</>
-              : <>Send it to whoever has to read <strong>{item.title}</strong>.</>}
+              : <>Send it to whoever has to read <strong>{item.title}</strong>{stopAfter(item.title)}</>}
           </p>
           <div class="link-row">
             <input
