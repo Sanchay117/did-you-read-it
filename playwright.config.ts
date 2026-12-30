@@ -2,9 +2,14 @@
  * Browser tests. Start the backend and the site first (`npm run local`), then
  * `npm run test:browser`. To test the live one: SITE=https://... npm run test:browser
  *
- * To test the finished build on this computer, serve it with `npm run preview` and
- * run BUILT=4173 npm run test:browser. The local backend trusts only port 5173, so
- * the browser is told to find that address at the build's own port.
+ * To test the finished build on this computer, keep `npm run local` running and then:
+ *
+ *   AMPLIFY_BACKEND_URL=http://localhost:3001 AMPLIFY_BACKEND_PUBLISHABLE_KEY=hpk_v1.local npm run build
+ *   npm run preview
+ *   BUILT=4173 npm run test:browser
+ *
+ * The first address is in amplify.local.json. The local backend trusts only port 5173,
+ * so the browser is told to find that address at the build's own port.
  */
 import { defineConfig } from '@playwright/test'
 
