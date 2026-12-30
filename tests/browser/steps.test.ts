@@ -30,7 +30,11 @@ test('paste, read, cut, send, open, delete', async ({ page, context }) => {
   await expect(reader.locator('.slip')).toContainText('They cut 1 of 3 sections before sending.')
   await expect(reader.getByText('I wrote this by hand.')).toBeVisible()
   await expect(reader.getByText('Added by the sender. We didn’t measure this.')).toBeVisible()
-  await expect(reader.getByText('The total can’t be longer than that, plus 10 seconds for a slow connection. The time for each section, and what the cut ones are called, comes from their own browser, and our server can’t check it.')).toBeVisible()
+  // The page stays short on a phone. What we measure, and what we can't check, is one press away.
+  const checks = reader.getByText('The total can’t be longer than that, plus 10 seconds for a slow connection. The time for each section, and what the cut ones are called, comes from their own browser, and our server can’t check it.')
+  await expect(checks).toBeHidden()
+  await reader.getByText('How we measure, and what we can’t check').click()
+  await expect(checks).toBeVisible()
   await expect(reader.getByText('They can start over and send you a new link, and we can’t tell you if they did.')).toBeVisible()
   await section(reader, 'Cost').click()
   await expect(reader.getByText('It costs 40 dollars a month.')).toBeVisible()
