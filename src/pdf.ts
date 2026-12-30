@@ -12,6 +12,7 @@ export interface PdfText {
   text: string
   /** Pages without any text, for example scans. They are missing here. */
   emptyPages: number[]
+  pages: number
   /** The PDF doesn't say what some of its letters are, so they are missing here. */
   hasGaps: boolean
 }
@@ -91,86 +92,91 @@ async function boldFonts(pages: PDFPageProxy[], fontsOn: Set<string>[]): Promise
   return new Set([...known].filter(([, bold]) => bold).map(([font]) => font))
 }
 
-async function open(data: ArrayBuffer): Promise<PDFDocumentProxy> {
+/** Loads pdf.js. That can fail without a connection, and then there is nothing wrong with the PDF. */
+export async function prepare(): Promise<(data: ArrayBuffer) => Promise<PdfText>> {
   const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist/legacy/build/pdf.mjs')
   if (typeof Worker !== 'undefined') {
     const { default: PdfWorker } = await import('pdfjs-dist/legacy/build/pdf.worker.mjs?worker')
     GlobalWorkerOptions.workerPort ??= new PdfWorker()
   }
-  return getDocument({
-    data: new Uint8Array(data), verbosity: 0,
-    // Nothing from the file is drawn, run or put on our page. We only want its words and what its fonts are called.
-    disableFontFace: true, useSystemFonts: false, useWasm: false, maxImageSize: 1, fontExtraProperties: true,
-  }).promise
+  return async (data) => {
+    const loading = getDocument({
+      data: new Uint8Array(data), verbosity: 0,
+      // Nothing from the file is drawn, run or put on our page. We only want its words and what its fonts are called.
+      disableFontFace: true, useSystemFonts: false, useWasm: false, maxImageSize: 1, fontExtraProperties: true,
+    })
+    try {
+      return await read(await loading.promise)
+    } catch (error) {
+      if (error instanceof PdfTrouble) throw error
+      throw new PdfTrouble((error as Error).name === 'PasswordException' ? 'locked' : 'broken')
+    } finally {
+      void loading.destroy()
+    }
+  }
 }
 
-export async function readPdf(data: ArrayBuffer): Promise<PdfText> {
-  const pdf = await open(data).catch((error: Error) => {
-    throw new PdfTrouble(error.name === 'PasswordException' ? 'locked' : 'broken')
-  })
-  try {
-    const pages: PDFPageProxy[] = []
-    const read: PdfPage[] = []
-    const fontsOn: Set<string>[] = []
-    let id = 0
-    let characters = 0
-    let unknown = 0
+async function read(pdf: PDFDocumentProxy): Promise<PdfText> {
+  const pages: PDFPageProxy[] = []
+  const content: PdfPage[] = []
+  const fontsOn: Set<string>[] = []
+  let id = 0
+  let characters = 0
+  let unknown = 0
 
-    for (let n = 1; n <= pdf.numPages; n++) {
-      const page = await pdf.getPage(n)
-      const [{ items }, tree] = await Promise.all([page.getTextContent({ includeMarkedContent: true }), page.getStructTree().catch(() => null)])
-      const parts = partsOf(tree, () => ++id)
-      const turned = turnOf(items)
-      const pieces: Piece[] = []
-      const marks: (Part | 'edge' | undefined)[] = []
-      for (const item of items) {
-        if ('type' in item) {
-          if (item.type === 'endMarkedContent') marks.pop()
-          // An "artifact" is what the PDF calls page numbers, headers and lines.
-          else marks.push((item as { tag?: string }).tag === 'Artifact' ? 'edge' : parts.get(item.id) ?? marks.at(-1))
-          continue
-        }
-        const mark = marks.at(-1)
-        // What stands in another direction is a stamp at the side or a label of a chart.
-        if (mark === 'edge' || (item.str.trim() && quarterOf(item) !== turned)) continue
-        const text = item.str.replace(UNKNOWN, '')
-        const [across, up] = item.transform.slice(4) as [number, number]
-        const [x, y] = [[across, -up], [up, across], [-across, up], [-up, -across]][turned]!
-        pieces.push({
-          text, x: x!, y: y!, width: item.width, size: item.height, bold: false,
-          font: item.fontName, ends: item.hasEOL, ...(mark && { part: mark }),
-        })
-        characters += item.str.length
-        unknown += item.str.length - text.length
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const page = await pdf.getPage(n)
+    const [{ items }, tree] = await Promise.all([page.getTextContent({ includeMarkedContent: true }), page.getStructTree().catch(() => null)])
+    const parts = partsOf(tree, () => ++id)
+    const turned = turnOf(items)
+    const pieces: Piece[] = []
+    const marks: (Part | 'edge' | undefined)[] = []
+    for (const item of items) {
+      if ('type' in item) {
+        if (item.type === 'endMarkedContent') marks.pop()
+        // An "artifact" is what the PDF calls page numbers, headers and lines.
+        else marks.push((item as { tag?: string }).tag === 'Artifact' ? 'edge' : parts.get(item.id) ?? marks.at(-1))
+        continue
       }
-      if (characters > MOST_CHARACTERS * 2) throw new PdfTrouble('too long', pdf.numPages)
-      pages.push(page)
-      const [left, bottom, right, top] = page.view as [number, number, number, number]
-      const [width, height] = [right - left, top - bottom]
-      read.push(turned % 2 ? { width: height, height: width, pieces } : { width, height, pieces })
-      fontsOn.push(new Set(pieces.filter(({ text }) => text.trim()).map(({ font }) => font)))
+      const mark = marks.at(-1)
+      // What stands in another direction is a stamp at the side or a label of a chart.
+      if (mark === 'edge' || (item.str.trim() && quarterOf(item) !== turned)) continue
+      const text = item.str.replace(UNKNOWN, '')
+      const [across, up] = item.transform.slice(4) as [number, number]
+      const [x, y] = [[across, -up], [up, across], [-across, up], [-up, -across]][turned]!
+      pieces.push({
+        text, x: x!, y: y!, width: item.width, size: item.height, bold: false,
+        font: item.fontName, ends: item.hasEOL, ...(mark && { part: mark }),
+      })
+      characters += item.str.length
+      unknown += item.str.length - text.length
     }
+    if (characters > MOST_CHARACTERS * 2) throw new PdfTrouble('too long', pdf.numPages)
+    pages.push(page)
+    const [left, bottom, right, top] = page.view as [number, number, number, number]
+    const [width, height] = [right - left, top - bottom]
+    content.push(turned % 2 ? { width: height, height: width, pieces } : { width, height, pieces })
+    fontsOn.push(new Set(pieces.filter(({ text }) => text.trim()).map(({ font }) => font)))
+  }
 
-    const bold = await boldFonts(pages, fontsOn)
-    for (const { pieces } of read) for (const piece of pieces) piece.bold = bold.has(piece.font)
+  const bold = await boldFonts(pages, fontsOn)
+  for (const { pieces } of content) for (const piece of pieces) piece.bold = bold.has(piece.font)
 
-    const bookmarks: Bookmark[] = []
-    const list = (items: Awaited<ReturnType<PDFDocumentProxy['getOutline']>>, level: number) => {
-      for (const { title, items: inside } of items ?? []) {
-        bookmarks.push({ title, level })
-        list(inside, level + 1)
-      }
+  const bookmarks: Bookmark[] = []
+  const list = (items: Awaited<ReturnType<PDFDocumentProxy['getOutline']>>, level: number) => {
+    for (const { title, items: inside } of items ?? []) {
+      bookmarks.push({ title, level })
+      list(inside, level + 1)
     }
-    list(await pdf.getOutline().catch(() => null) ?? [], 1)
+  }
+  list(await pdf.getOutline().catch(() => null) ?? [], 1)
 
-    const text = pagesToText(read, bookmarks)
-    if (!text) throw new PdfTrouble('only pictures', pdf.numPages)
-    return {
-      text,
-      emptyPages: fontsOn.flatMap((fonts, i) => (fonts.size ? [] : [i + 1])),
-      hasGaps: unknown > 5 && unknown > characters * 0.005,
-    }
-  } finally {
-    void pdf.loadingTask.destroy()
+  const text = pagesToText(content, bookmarks)
+  if (!text) throw new PdfTrouble('only pictures', pdf.numPages)
+  return {
+    text,
+    emptyPages: fontsOn.flatMap((fonts, i) => (fonts.size ? [] : [i + 1])),
+    pages: pdf.numPages,
+    hasGaps: unknown > 5 && unknown > characters * 0.005,
   }
 }

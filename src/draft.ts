@@ -24,6 +24,8 @@ export interface Draft {
   cut: boolean
   timed: boolean
   note: string
+  /** Only there when the text came out of a PDF. */
+  pdf?: true
   /** Who asked them to read it here first, if someone did. It stays in this browser. */
   askedBy?: string
 }
@@ -58,11 +60,12 @@ export const saveDraft = (draft: Draft | null) => save('dyri.draft', draft)
 export const loadSent = () => load<SentItem[]>('dyri.sent') ?? []
 export const saveSent = (list: SentItem[]) => save('dyri.sent', list)
 
-export function newDraft({ title, sections }: SplitDocument, sample: boolean): Draft {
+export function newDraft({ title, sections }: SplitDocument, sample: boolean, pdf: boolean): Draft {
   return {
     title, sections, sample,
     key: newKey(), secret: newSecret(), id: null, notedAt: 0,
     spent: sections.map(() => 0), open: 0, cut: false, timed: true, note: '',
+    ...(pdf && { pdf }),
   }
 }
 
@@ -102,7 +105,7 @@ export function secondsUnconfirmed(draft: Draft, now = Date.now()): number {
 const wait = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000))
 
 export async function send(draft: Draft): Promise<SentItem> {
-  const { id, key, secret, title, askedBy } = draft
+  const { id, key, secret, title, pdf, askedBy } = draft
   if (!id) throw new ServerTrouble('unreachable', 'the start was never noted')
   const kept = keptOf(draft)
   const seconds = secondsOf(draft)
@@ -110,6 +113,7 @@ export async function send(draft: Draft): Promise<SentItem> {
   const body = await lock(key, id, {
     title, note: draft.note.trim(), sample: draft.sample, sections: kept.map((i) => draft.sections[i]!),
     ...(cutNames.length && { cutNames }),
+    ...(pdf && { pdf }),
   })
   if (draft.timed) await wait(secondsUnconfirmed(draft))
   try {

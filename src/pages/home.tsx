@@ -73,8 +73,8 @@ function App() {
   }, [])
 
   const askedBy = readAskPart(step)
-  const start = (document: SplitDocument, sample: boolean) => {
-    replaceDraft({ ...newDraft(document, sample), ...(askedBy && { askedBy }) })
+  const start = (document: SplitDocument, sample: boolean, pdf: boolean) => {
+    replaceDraft({ ...newDraft(document, sample, pdf), ...(askedBy && { askedBy }) })
     void tellServer()
     go('read')
   }

@@ -1,10 +1,12 @@
 /** PDFs: what comes out has to be the document that went in. */
 import { expect, test } from 'vitest'
 import { pagesToText, type Part, type Piece } from '../src/pages.ts'
-import { PdfTrouble, readPdf } from '../src/pdf.ts'
+import { notesFor } from '../src/file.ts'
+import { PdfTrouble, prepare } from '../src/pdf.ts'
 import { splitDocument } from '../src/split.ts'
 import { lines, makePdf, type Words } from './make-pdf.ts'
 
+const readPdf = await prepare()
 const heading = (y: number, text: string, size = 14): Words => ({ text, y, size, bold: true })
 const read = async (...args: Parameters<typeof makePdf>) => (await readPdf(makePdf(...args))).text
 const troubleWith = (data: ArrayBuffer) => readPdf(data).then(() => 'none', (error) => (error instanceof PdfTrouble ? error.kind : error))
@@ -143,6 +145,17 @@ test('a page without text is named, and a PDF without any text says so', async (
   const page = [heading(80, 'Why'), ...lines(100, WHY)]
   expect((await readPdf(makePdf([page, [], page]))).emptyPages).toEqual([2])
   expect(await troubleWith(makePdf([[], []]))).toBe('only pictures')
+})
+
+test('we say what is missing', () => {
+  const words = 'Only the words came out of your PDF, no pictures or charts.'
+  const change = 'Headings start with ##, and you can still change them here.'
+  const note = (emptyPages: number[], hasGaps = false) => notesFor({ emptyPages, pages: 40, hasGaps })
+  expect(note([])).toBe(`${words} ${change}`)
+  expect(note([2])).toBe(`${words} Page 2 has no text, so it is missing. ${change}`)
+  expect(note([2, 5, 9])).toBe(`${words} Pages 2, 5, and 9 have no text, so they are missing. ${change}`)
+  expect(note([1, 2, 3, 4, 5, 6])).toBe(`${words} 6 of its 40 pages have no text, so they are missing. ${change}`)
+  expect(note([], true)).toBe(`${words} Some letters are missing too, because the PDF doesn’t say what they are. ${change}`)
 })
 
 test('letters that the PDF doesn’t explain are left out, and we notice', async () => {

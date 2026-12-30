@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { sayAsked } from '../ask.ts'
 import type { Draft, SentItem } from '../draft.ts'
 import { EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE } from '../example.ts'
+import { isPdf, KINDS, loadReader, readFile } from '../file.ts'
 import { readFormatted } from '../paste.ts'
 import { sayEstimate } from '../reading.ts'
 import { MOST_CHARACTERS, splitDocument, wordsIn, type SplitDocument } from '../split.ts'
@@ -17,32 +18,69 @@ interface HomeProps {
   askedBy: string | null
   /** True when the visitor asked for our sample document. */
   withSample: boolean
-  onStart(document: SplitDocument, sample: boolean): void
+  onStart(document: SplitDocument, sample: boolean, pdf: boolean): void
   onAsk(): void
   onContinue(): void
   onThrowAway(): void
   onDeleted(item: SentItem): void
 }
 
+/** What we put in the box ourselves: our sample, or the text of a file. */
+interface Origin {
+  text: string
+  sample?: boolean
+  pdf?: boolean
+  note?: string
+}
+
 const inWords = (n: number) => n.toLocaleString('en')
 
 export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onContinue, onThrowAway, onDeleted }: HomeProps) {
   const [text, setText] = useState('')
-  const [sample, setSample] = useState('')
+  const [origin, setOrigin] = useState<Origin | null>(null)
+  /** What is going on with a file: we are reading it, or something is wrong with it. */
+  const [file, setFile] = useState<{ reading: boolean; trouble?: string }>({ reading: false })
+  const [over, setOver] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
   const start = useRef<HTMLButtonElement>(null)
+  const picker = useRef<HTMLInputElement>(null)
+  const actions = useRef<HTMLDivElement>(null)
+  const filled = useRef(false)
 
   const document_ = useMemo(() => splitDocument(text.slice(0, MOST_CHARACTERS)), [text])
   const tooLong = text.length > MOST_CHARACTERS
-  const ready = document_.sections.length > 0 && !tooLong
-  const isSample = sample !== '' && text === sample
+  const ready = document_.sections.length > 0 && !tooLong && !file.reading
+  const isSample = Boolean(origin?.sample) && text === origin?.text
+
+  const change = (words: string) => {
+    setText(words)
+    setFile({ reading: false })
+    // Once the box has been empty, what comes next is their own.
+    if (!words) setOrigin(null)
+  }
+
+  const fill = (from: Origin) => {
+    filled.current = true
+    setOrigin(from)
+    setText(from.text)
+    setFile({ reading: false })
+    box.current?.closest('section')?.scrollIntoView({ block: 'start' })
+    start.current?.focus({ preventScroll: true })
+  }
 
   const loadSample = async () => {
     const { default: words } = await import('../sample.md?raw')
-    setSample(words)
-    setText(words)
-    box.current?.closest('section')?.scrollIntoView({ block: 'start' })
-    start.current?.focus({ preventScroll: true })
+    fill({ text: words, sample: true })
+  }
+
+  const takeFile = async (chosen: File) => {
+    if (file.reading) return
+    const words = box.current?.value
+    if (words && words !== origin?.text) return setFile({ reading: false, trouble: 'There is already text in the box. Clear it first, then add your file.' })
+    setFile({ reading: true })
+    const read = await readFile(chosen)
+    if ('trouble' in read) setFile({ reading: false, trouble: read.trouble })
+    else fill(read)
   }
 
   useEffect(() => {
@@ -50,24 +88,51 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
     if (withSample) void loadSample()
   }, [withSample])
 
-  // A long text fills the box, and what comes next can be below the screen. Then a paste looks like nothing happened.
-  const pasted = useRef(false)
-  const actions = useRef<HTMLDivElement>(null)
+  // A file can be dropped anywhere on the page. Otherwise the browser would leave us and open it.
+  const takeDropped = useRef(takeFile)
+  takeDropped.current = takeFile
   useEffect(() => {
-    if (pasted.current) actions.current?.scrollIntoView({ block: 'nearest' })
-    pasted.current = false
+    const drag = (event: DragEvent) => {
+      if (!event.dataTransfer?.types.includes('Files')) return
+      event.preventDefault()
+      setOver(event.type === 'dragover')
+      const dropped = event.dataTransfer.files[0]
+      if (event.type === 'drop' && dropped) void takeDropped.current(dropped)
+    }
+    const leave = (event: DragEvent) => { if (!event.relatedTarget) setOver(false) }
+    addEventListener('dragover', drag)
+    addEventListener('drop', drag)
+    addEventListener('dragleave', leave)
+    return () => {
+      removeEventListener('dragover', drag)
+      removeEventListener('drop', drag)
+      removeEventListener('dragleave', leave)
+    }
+  }, [])
+
+  // A long text fills the box, and what comes next can be below the screen. Then a paste looks like nothing happened.
+  useEffect(() => {
+    if (filled.current) actions.current?.scrollIntoView({ block: 'nearest' })
+    filled.current = false
   }, [text])
 
   const paste = (event: ClipboardEvent) => {
-    pasted.current = true
     const area = box.current
+    if (!area || file.reading) return
+    const copied = [...event.clipboardData?.files ?? []].find(isPdf)
+    if (copied) {
+      event.preventDefault()
+      return void takeFile(copied)
+    }
+    filled.current = true
+    if (area.selectionStart === 0 && area.selectionEnd === area.value.length) setOrigin(null)
     const formatted = readFormatted(
       event.clipboardData?.getData('text/html') ?? '', event.clipboardData?.getData('text/plain') ?? '',
     )
-    if (!area || formatted === null) return
+    if (formatted === null) return
     event.preventDefault()
     area.setRangeText(formatted, area.selectionStart, area.selectionEnd, 'end')
-    setText(area.value)
+    change(area.value)
   }
 
   return (
@@ -123,33 +188,55 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
           </p>
           <textarea
             ref={box}
+            class={over ? 'over' : ''}
             aria-labelledby="paste-title"
             aria-describedby="paste-help paste-summary"
             spellcheck={false}
+            readOnly={file.reading}
             value={text}
-            onInput={(event) => setText(event.currentTarget.value)}
+            onInput={(event) => change(event.currentTarget.value)}
             onPaste={paste}
           />
           <div class="actions" ref={actions}>
             <p id="paste-summary" role="status">
-              {tooLong
-                ? <strong>That is {inWords(text.length)} characters. We take up to {inWords(MOST_CHARACTERS)}, about 40 pages. Send it in parts.</strong>
-                : ready
-                  ? <>
-                      {isSample && <strong>This is our sample document. </strong>}
-                      {document_.sections.length === 1 ? '1 section' : `${document_.sections.length} sections`}
-                      , {sayEstimate(sum(document_.sections.map(wordsIn)))} to read.
-                    </>
-                  : null}
+              {file.reading ? 'Reading your file…'
+                : file.trouble ? <strong>{file.trouble}</strong>
+                : tooLong ? <strong>That is {inWords(text.length)} characters. We take up to {inWords(MOST_CHARACTERS)}, about 40 pages. Send it in parts.</strong>
+                : ready ? (
+                  <>
+                    {isSample && <strong>This is our sample document. </strong>}
+                    {document_.sections.length === 1 ? '1 section' : `${document_.sections.length} sections`}
+                    , {sayEstimate(sum(document_.sections.map(wordsIn)))} to read.
+                    {origin?.note && <span class="help">{origin.note}</span>}
+                  </>
+                ) : null}
             </p>
-            {!text && <button type="button" class="quiet" onClick={loadSample}>Use our sample</button>}
-            {text && <button type="button" class="quiet" onClick={() => { setText(''); box.current?.focus() }}>Clear</button>}
+            {!text && !file.reading && (
+              <>
+                <button type="button" class="quiet" onClick={() => { void loadReader().catch(() => {}); picker.current?.click() }}>Choose a PDF</button>
+                <button type="button" class="quiet" onClick={() => void loadSample()}>Use our sample</button>
+              </>
+            )}
+            <input
+              ref={picker}
+              type="file"
+              accept={KINDS}
+              hidden
+              onChange={(event) => {
+                const chosen = event.currentTarget.files?.[0]
+                // So the same file can be chosen again.
+                event.currentTarget.value = ''
+                if (chosen) void takeFile(chosen)
+              }}
+            />
+            {text && <button key="clear" type="button" class="quiet" onClick={() => { change(''); box.current?.focus() }}>Clear</button>}
             <button
+              key="start"
               ref={start}
               type="button"
               class="button"
               aria-disabled={!ready}
-              onClick={() => (ready ? onStart(document_, isSample) : box.current?.focus())}
+              onClick={() => (ready ? onStart(document_, isSample, Boolean(origin?.pdf)) : box.current?.focus())}
             >
               Start reading
             </button>

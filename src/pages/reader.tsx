@@ -86,6 +86,7 @@ function Reader() {
         label={
           !opened.sameText ? 'This text is not the one they opened at the start, so we don’t show a time.'
           : opened.sample ? 'This is our sample document, not a real plan.'
+          : opened.pdf ? 'These are the words of a PDF, without its pictures and charts.'
           : undefined
         }
       />
