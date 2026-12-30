@@ -154,7 +154,8 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 .size { flex: none; color: var(--soft); font-size: 15px; font-variant-numeric: tabular-nums; }
 .never .size { color: inherit; }
 .files .side { max-width: none; margin-left: auto; }
-.opened .side { background: var(--slip); font-weight: 600; padding: 0 5px; margin-right: -5px; }
+/* No yellow here. In a document it means "open long enough", and for code we can't know what is long enough. */
+.opened .side { font-weight: 600; }
 
 /* Lines never run off the screen. They go on below, and nothing in them is changed. */
 .code {
