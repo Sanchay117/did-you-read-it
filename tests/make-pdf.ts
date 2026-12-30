@@ -9,6 +9,13 @@ export interface Words {
   bold?: boolean
 }
 
+/** A round dot that is drawn, not written. Chrome does that for lists. Its middle, and how wide it is. */
+export interface Dot {
+  dot: number
+  x: number
+  y: number
+}
+
 /** Lines under each other, the first one at y. */
 export const lines = (y: number, texts: string[], look: Omit<Words, 'text' | 'y'> = {}): Words[] =>
   texts.map((text, i) => ({ text, y: y + i * 14, ...look }))
@@ -22,7 +29,7 @@ interface Kind {
   gaps?: boolean
 }
 
-export function makePdf(pages: Words[][], { wide = false, turned = false, locked = false, gaps = false }: Kind = {}): ArrayBuffer {
+export function makePdf(pages: (Words | Dot)[][], { wide = false, turned = false, locked = false, gaps = false }: Kind = {}): ArrayBuffer {
   const [width, height] = wide ? [960, 540] : [595, 842]
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
@@ -30,9 +37,15 @@ export function makePdf(pages: Words[][], { wide = false, turned = false, locked
     `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding${gaps ? ` /ToUnicode ${5 + pages.length * 2} 0 R` : ''} >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
   ]
-  for (const words of pages) {
-    const drawn = words.map(({ text, x = 72, y, size = 11, bold = false }) => {
+  for (const things of pages) {
+    const drawn = things.map((thing) => {
+      const { x = 72, y } = thing
       const place = turned ? `0 1 -1 0 ${y} ${x}` : `1 0 0 1 ${x} ${height - y}`
+      if ('dot' in thing) {
+        const [r, k] = [thing.dot / 2, thing.dot * 0.276]
+        return `q ${place} cm ${r} 0 m ${r} ${k} ${k} ${r} 0 ${r} c ${-k} ${r} ${-r} ${k} ${-r} 0 c ${-r} ${-k} ${-k} ${-r} 0 ${-r} c ${k} ${-r} ${r} ${-k} ${r} 0 c f Q`
+      }
+      const { text, size = 11, bold = false } = thing
       return `BT /${bold ? 'B' : 'R'} ${size} Tf ${place} Tm (${text.replace(/[\\()]/g, '\\$&')}) Tj ET`
     }).join('\n')
     const box = turned ? `[0 0 ${height} ${width}] /Rotate 90` : `[0 0 ${width} ${height}]`

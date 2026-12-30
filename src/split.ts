@@ -242,6 +242,11 @@ function outOfItsBlock(text: string): string {
   return text
 }
 
+/** What a chatbot says before it begins: "Sure! Here's a plan you can share:". That is never the title. */
+const OPENER = /^(?:(?:certainly|sure|of course|absolutely)[!,.] |(?:here|below)(?:['’]s| is| are) .*\byou\b|I(?:['’]ll|['’]ve| will| have) .*\bfor you\b).*[:.!]$/i
+/** It never says more than this. With more text above it, a heading is not the title of everything. */
+const MOST_ABOVE_THE_TITLE = 80
+
 export function splitDocument(raw: string): SplitDocument {
   const text = outOfItsBlock(clean(raw))
   if (!text) return { title: '', sections: [] }
@@ -251,6 +256,7 @@ export function splitDocument(raw: string): SplitDocument {
   // The title is the first line, if it stands above everything else.
   let title = ''
   let start = 0
+  let above = ''
   const [first, second] = headings
   if (first && second && first.line === 0 && first.kind === 'marked' && first.level < second.level) {
     title = first.text
@@ -265,16 +271,29 @@ export function splitDocument(raw: string): SplitDocument {
       start = 1
     }
   }
+  // Or it is the first heading: higher than all the others, or the only one with nothing under it.
+  if (!title && first && second) {
+    const before = lines.slice(0, first.line).join('\n').trim()
+    const under = headings.map(({ line, size }, i) => lines.slice(line + size, headings[i + 1]?.line).join('').trim())
+    const isHigher = first.kind === 'marked' && headings.slice(1).every(({ level }) => level > first.level)
+    const isAlone = headings.length > 2 && first.kind !== 'numbered' && first.kind !== 'named' && !under[0] && under.slice(1, -1).every(Boolean)
+    if ((isHigher || isAlone) && countWords(before) <= MOST_ABOVE_THE_TITLE) {
+      title = first.text
+      above = before
+      start = first.line + first.size
+      headings = headings.slice(1)
+    }
+  }
 
   let sections: Section[]
   if (headings.length < 2) {
-    sections = pieces(lines.slice(start).join('\n').trim()).filter((piece) => piece.trim()).map(named)
+    sections = pieces(`${above}\n\n${lines.slice(start).join('\n')}`.trim()).filter((piece) => piece.trim()).map(named)
   } else {
     sections = headings.map((heading, i) => ({
       heading: heading.text,
       text: lines.slice(heading.line + heading.size, headings[i + 1]?.line).join('\n').trim(),
     }))
-    const beforeFirst = lines.slice(start, headings[0]!.line).join('\n').trim()
+    const beforeFirst = `${above}\n\n${lines.slice(start, headings[0]!.line).join('\n').trim()}`.trim()
     if (countWords(beforeFirst) >= 25) sections.unshift(named(beforeFirst))
     else if (beforeFirst) sections[0]!.text = `${beforeFirst}\n\n${sections[0]!.text}`.trim()
 
@@ -287,7 +306,8 @@ export function splitDocument(raw: string): SplitDocument {
   }
 
   sections = joinWhileTooMany(sections.flatMap(cutLongSection))
-  return { title: title || firstWords(text), sections }
+  const opener = lines.length > 1 && first?.line !== 0 && OPENER.test(lines[0]!.trim()) ? 1 : 0
+  return { title: title || firstWords(lines.slice(opener).join('\n')), sections }
 }
 
 // Showing ------------------------------------------------------------------------

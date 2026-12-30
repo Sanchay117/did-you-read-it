@@ -23,7 +23,7 @@ async function play(page: Page, { status = 200, after }: Played = {}): Promise<s
   page.on('request', (request) => { if (new URL(request.url()).origin !== new URL(page.url()).origin) asked.push(request.url()) })
   const answer = async (route: Route) => {
     const headers = { 'access-control-allow-origin': '*' }
-    if (route.request().headers().accept === 'application/json') return route.fulfill({ headers, json: { title: 'Say why it was late' } })
+    if (route.request().headers().accept === 'application/json') return route.fulfill({ headers, json: { title: 'Say why it was late.' } })
     await after
     await route.fulfill({ status, headers, contentType: 'text/plain; charset=utf-8', body: status === 200 ? CHANGE : '{}' })
   }
@@ -80,7 +80,7 @@ test('paste the link, go through the change, send it, and the reviewer sees its 
   await seeResult(page)
   await page.getByRole('button', { name: /^Next/ }).click()
   await page.goto(await getLink(page))
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Say why it was late')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Say why it was late.')
   await expect(page.locator('.slip')).toContainText('13 lines changed in 4 files.')
 })
 

@@ -17,7 +17,7 @@ It is for the team lead who gets long plans, reports and tickets from coworkers 
 3. **See your own result first.** Nobody else can. One button, "Cut what I didn't read", drops the sections you never gave time to, and tells you how many minutes that saves your reader. They see only the names of what you cut. If it all has to stay in, "Tell them what I didn't open" puts a note on their page instead: "I never opened 11 of these 14 sections. Please check them for me."
 4. **Send.** You get a link. Your reader sees the time, the faded sections and the document. With "Read only what they read", our example takes them 2 minutes instead of 22.
 
-There is no AI in it. "Left in by mistake?" is a list of patterns, and it runs in your browser. [We tried it](tests/left-in) on documents it had never seen: it found something in all 21 that an AI had just written, and gave three false alarms in 225 papers that people wrote before ChatGPT.
+There is no AI in it. "Left in by mistake?" is a list of patterns, and it runs in your browser. [We tried it](tests/left-in) on documents it had never seen: it found something in all 21 that came straight from an AI, and gave three false alarms in 225 papers that people wrote before ChatGPT. In a text that someone has already cleaned up, there may be nothing left to find.
 
 It works for [code changes](#code-changes-too) too.
 
@@ -80,7 +80,7 @@ If you start reading and never send, the text never leaves your browser. We keep
 ## What it can't do
 
 - Time on a page doesn't prove that anyone understood it.
-- You can fake it by opening each section, waiting, and moving the mouse. That takes about as long as reading does.
+- You can fake it by opening each section and waiting. But nobody can hurry it: a note that says 20 minutes means that 20 minutes went by.
 - Someone who edits the page's code can move time between sections, or rename the ones they cut. They still can't claim more in total than really passed since they started, plus those 10 seconds. The reader is told that too.
 - Someone can start over and send a better read. Each link shows one read, and we can't tell if there was another one before it.
 - If you read it on paper or in another app, we don't know. Say so in your one line, or leave the time out.

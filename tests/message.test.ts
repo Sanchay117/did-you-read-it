@@ -5,7 +5,7 @@ import { CODE_SECONDS, EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE, MISSED } f
 import { linesIn, patchOf, readChange, type Aside, type Change, type Why } from '../src/change.ts'
 import { findLeftIn } from '../src/left-in.ts'
 import {
-  between, codeSideFor, codeSlipFor, cutFor, fileNoteFor, inksOf, noteFor, pasteFor, sayAll, sayAside, sayFileNote, sayNote, sayTrouble, sideFor, skipFor, slipFor, sum,
+  between, codeSideFor, codeSlipFor, cutFor, fileNoteFor, inksOf, noteFor, pasteFor, sayAll, sayAside, sayFileNote, sayNote, sayTrouble, sideFor, skipFor, slipFor, stopAfter, sum,
 } from '../src/message.ts'
 import { splitDocument, wordsIn } from '../src/split.ts'
 
@@ -215,6 +215,11 @@ describe('we only say what we know', () => {
     expect(plain(slip.spent)).toBe('No time is shown here.')
     expect(slip.small).toEqual([])
   })
+})
+
+test('a title that ends a sentence by itself gets no second full stop', () => {
+  expect(['Team plan', 'Next steps, etc', 'What is NASA'].map(stopAfter)).toEqual(['.', '.', '.'])
+  expect(['Did you read it?', 'We move in May.', 'We don’t have any details about your…', 'The “big one.”'].map(stopAfter)).toEqual(['', '', '', ''])
 })
 
 test('what stands at the end of a line', () => {

@@ -11,7 +11,7 @@ We wrote the rules, stopped changing them (at commit `c14e590`), and only then t
 
 **The ones by people.** These are 225 papers from GOV.UK, 806,000 words in total, all dated before 30 November 2022 ([`papers.txt`](papers.txt)). The three false alarms are "[region]" and "[organisation]", where a name was left out on purpose, and "[originally in error: ‘Defintions’]".
 
-**What we changed afterwards.** The rules only found 245 of the 371 blanks in those 21 documents. So we added one: when a document has three different blanks, everything else in square brackets counts too. Now it's 359. That number is not a fair test, because we had seen the documents by then. The two numbers in the table stayed the same.
+**What we changed afterwards.** The rules only found 245 of the 371 blanks in those 21 documents. So we added one: when a document has three different blanks, everything else in square brackets counts too. Now it's 359. That number is not a fair test, because we had seen the documents by then. A day later we made "XX" count before more words, as in "XX orders". The numbers in the table stayed the same both times.
 
 ## What this doesn't tell you
 

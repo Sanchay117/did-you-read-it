@@ -40,6 +40,14 @@ const ONE_FIELD = new RegExp(`^(?:(?:${BEFORE_FIELD})(?:['’]s)?\\s+)*(?:${FIEL
 const TO_DO = /^(?:insert|add|enter|fill in|specify|describe|include|attach|provide|list|choose|select|pick|replace|link to|name of|number of|date of|amount of|type of|placeholder|to be|check|confirm|verify|ask|needs?|fix|e\.g\.)\b(?!\s*:)/i
 /** [X] weeks, [$X], [X%], [X-Y months] */
 const AN_X = /^(?:up to\s+)?[$£€₹]?\s?(?:X{1,4}|N)(?:[,.]X{2,3})*\s?(?:%|k|m|bn)?(?:\s?[-\u2013\u2014]\s?[$£€₹]?(?:X{1,4}|Y{1,4})%?)?(?:\s+(?:of\s+[XYN]|[a-z]+(?:\/[a-z]+)?))?$/
+/** What people count: XX orders, XX business days. It is a list, because "Phase XX was" and "XX chromosomes" are fine as they are. */
+const COUNTED = `(?:(?:active|additional|business|more|new|open|paying|support|working) )?(?:${[
+  'seconds?', 'minutes?', 'hours?', 'days?', 'weeks?', 'months?', 'quarters', 'years?', 'percent', 'points', 'people', 'staff', 'employees', 'hires', 'users', 'customers', 'clients', 'members',
+  'subscribers', 'visitors', 'students', 'participants', 'respondents', 'applicants', 'candidates', 'partners', 'suppliers', 'vendors', 'companies', 'teams', 'stores', 'sites', 'offices',
+  'locations', 'cities', 'countries', 'orders', 'sales', 'leads', 'deals', 'contracts', 'invoices', 'payments', 'transactions', 'accounts', 'licen[cs]es', 'seats', 'units', 'items', 'products',
+  'projects', 'tasks', 'tickets', 'requests', 'issues', 'bugs', 'errors', 'incidents', 'complaints', 'cases', 'calls', 'e-?mails', 'messages', 'meetings', 'visits', 'sessions', 'sign-?ups',
+  'downloads', 'reviews', 'responses', 'records', 'files', 'pages',
+].join('|')})\\b`
 /** What people really put between square brackets. */
 const NOT_A_BLANK = /^(?:sic|redacted|signed|end$|end of|image|photo|picture|figure|fig|table|chart|video|audio|footnote|note|source|see|accessed|online|emphasis|translated|updated?|draft|withdrawn|applause|laughter|inaudible|pause|break|page|cc|pdf|html|optional|edit|hidden|closed|new$|crosstalk)\b/i
 
@@ -71,7 +79,7 @@ const OTHER_BLANKS = [
   /^(?:add|insert|paste)\b[^.\n]{0,60}\bhere$/gi, // Insert chart here
   /(?<![\p{L}\d$£€₹])[$£€₹]\s?X+(?:[,.]X+)*(?:\s?(?:k|m|bn|million))?(?![\p{L}\d$])/gu, // $X, $XX,XXX
   /(?<![\p{L}\d.])X{1,3}(?:[.,]X{1,2})?\s?%/gu, // XX%
-  /(?<![\p{L}\d])(?:20XX|202X|XX+(?= (?:days?|weeks?|months?|years?|hours?|minutes?|people|employees|users|customers|percent)\b)|XX+(?:[/.-]XX+)+)(?![\p{L}\d])/gu, // 20XX, XX days, XX/XX/XXXX
+  new RegExp(`(?<![\\p{L}\\d])(?:20XX|202X|XX+(?= ${COUNTED})|XX+(?:[/.-]XX+)+)(?![\\p{L}\\d])`, 'gu'), // 20XX, XX days, XX/XX/XXXX
   /(?<![\p{L}\d-])(?:TBD|TBC|TODO|FIXME)(?![\p{L}\d-])/gu,
   /\blorem ipsum\b|\bcitation needed\b/gi,
   // What Word and Excel leave behind.

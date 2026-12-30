@@ -11,7 +11,7 @@ import { isLink, loadChange, readLink, type ChangeLink, type Problem } from '../
 import { readFormatted } from '../paste.ts'
 import { sayEstimate } from '../reading.ts'
 import { MOST_CHARACTERS, splitDocument, wordsIn, type SplitDocument } from '../split.ts'
-import { isShort, sayAside, sayCode, sayNotCounted, sayThings, sayTrouble, sum, together } from '../message.ts'
+import { isShort, sayAside, sayCode, sayNotCounted, sayThings, sayTrouble, stopAfter, sum, together } from '../message.ts'
 import { LeftInList } from './LeftIn.tsx'
 import { SendBack } from './SendBack.tsx'
 import { SentList } from './Sent.tsx'
@@ -255,7 +255,7 @@ export function Home({ draft, sent, askedBy, checking, withSample, toBox, onStar
       const { title, sections, aside } = code
       return [
         <>
-          <strong>{isSample ? 'This is our sample, a real change to this app' : origin?.title || 'This is a code change'}: </strong>
+          <strong>{isSample ? 'This is our sample, a real change to this app' : origin?.title?.replace(/\.$/, '') || 'This is a code change'}: </strong>
           {sayCode(sections.map(linesIn))}.
           {aside.length > 0 && ` ${sayNotCounted(aside.length)}: ${sayAside(aside)}.`}
           {!isSample && origin?.title === undefined && <span class="help"><Words text="Is a new file missing? Git leaves it out until you run `git add`." /></span>}
@@ -333,7 +333,7 @@ export function Home({ draft, sent, askedBy, checking, withSample, toBox, onStar
         <section class="sheet paste" aria-labelledby="paste-title">
           {draft && !checking && (
             <div class="waiting">
-              <p>You were reading <strong>{draft.title}</strong>. It is saved in this browser only.</p>
+              <p>You were reading <strong>{draft.title}</strong>{stopAfter(draft.title)} It is saved in this browser only.</p>
               <button type="button" class="quiet" onClick={onContinue}>Continue reading</button>
               <button type="button" class="quiet" onClick={onThrowAway}>Throw it away</button>
             </div>

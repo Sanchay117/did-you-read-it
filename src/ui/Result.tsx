@@ -28,7 +28,7 @@ const NOTE_LENGTH = 140
 
 const TROUBLE: Record<ServerTrouble['kind'], string> = {
   unreachable: 'We couldn’t reach our server, so nothing was sent. Your read is saved in this browser.',
-  clock: 'Our server’s clock doesn’t agree with this time, so nothing was sent. You can leave the time out.',
+  clock: 'Our server’s clock doesn’t agree with this time, so nothing was sent. Try again in a minute, or leave the time out.',
   gone: 'This one was already sent or deleted, so it can’t be sent again. Start again with a new read.',
 }
 

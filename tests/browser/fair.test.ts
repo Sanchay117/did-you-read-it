@@ -42,7 +42,7 @@ test('changing the saved time in the browser doesn’t work: our server’s cloc
   await page.reload()
   await expect(page.locator('.slip')).toContainText('You spent 30 minutes on this.')
   await page.getByRole('button', { name: 'Get the link' }).click()
-  await expect(page.getByRole('alert')).toContainText('Our server’s clock doesn’t agree with this time, so nothing was sent.')
+  await expect(page.getByRole('alert')).toContainText('Our server’s clock doesn’t agree with this time, so nothing was sent. Try again in a minute, or leave the time out.')
   await page.getByLabel('Leave the time out').check()
   const link = await getLink(page)
   const reader = await context.newPage()
