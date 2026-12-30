@@ -57,7 +57,8 @@ describe('finding the sections people already wrote', () => {
   })
 
   test('a heading with nothing under it joins the next one', () => {
-    expect(headingsOf(`## Part A\n\n## Costs\n\n${lorem(30)}\n\n## Dates\n\n${lorem(30)}`)).toEqual(['Part A: Costs', 'Dates'])
+    expect(headingsOf(`## Why\n\n${lorem(30)}\n\n## Part A\n\n## Costs\n\n${lorem(30)}\n\n## Dates\n\n${lorem(30)}`)).toEqual(['Why', 'Part A: Costs', 'Dates'])
+    expect(headingsOf(`1. Money\n\n1.1 Costs\n\n${lorem(30)}\n\n1.2 Savings\n\n${lorem(30)}`)).toEqual(['1. Money: 1.1 Costs', '1.2 Savings'])
   })
 
   test('hash signs inside code are not headings', () => {
@@ -79,9 +80,37 @@ describe('finding the sections people already wrote', () => {
 
   test('a whole document in one block of code, with or without blocks of its own', () => {
     const inside = (code: string) => `Here is your plan:\n\n\`\`\`markdown\n# Plan\n\n## Set up\n\n${lorem(30)}\n\n${code}## Test\n\n${lorem(30)}\n\n## Undo\n\n${lorem(30)}\n\`\`\`\n\nWant me to change anything?`
-    const names = ['Plan', 'Set up', 'Test', 'Undo']
-    expect(headingsOf(inside(''))).toEqual(names)
-    expect(headingsOf(inside('```\nnpm ci\n```\n\n```\nnpm test\n```\n\n'))).toEqual(names)
+    for (const text of [inside(''), inside('```\nnpm ci\n```\n\n```\nnpm test\n```\n\n')]) {
+      expect(splitDocument(text).title).toBe('Plan')
+      expect(headingsOf(text)).toEqual(['Set up', 'Test', 'Undo'])
+    }
+  })
+
+  test('what the chatbot says before it begins is not the title', () => {
+    const opener = 'Sure! Here\'s a proposal you can share with your team:'
+    const parts = (mark: (name: string) => string) => ['Overview', 'Cost', 'Risks'].map((name) => `${mark(name)}\n\n${lorem(30)}`).join('\n\n')
+    for (const text of [
+      `${opener}\n\n**Moving the orders**\n\n${parts((name) => `**${name}**`)}`,
+      `${opener}\n\n# Moving the orders\n\n${parts((name) => `## ${name}`)}`,
+      `${opener}\n\n## Moving the orders\n\n${parts((name) => `## ${name}`)}`,
+    ]) {
+      const { title, sections } = splitDocument(text)
+      expect(title).toBe('Moving the orders')
+      expect(sections.map(({ heading }) => heading)).toEqual(['Overview', 'Cost', 'Risks'])
+      expect(sections[0]!.text).toMatch(/^Sure! Here's a proposal/)
+    }
+    expect(splitDocument(`${opener}\n\nWe move the orders in May.\n\n${lorem(40)}`).title).toBe('We move the orders in May.')
+    // People begin like this too, and then it says best what it is.
+    expect(splitDocument(`Here's the plan for next week:\n\nWe move the orders in May.\n\n${lorem(40)}`).title).toBe('Here\'s the plan for next week')
+    // A long introduction belongs to the document, so the heading after it is not the title of everything.
+    expect(splitDocument(`We begin in May. ${lorem(90)}\n\n# Moving the orders\n\n${parts((name) => `## ${name}`)}`).title).toBe('We begin in May. This is sentence…')
+  })
+
+  test('a heading with nothing under it is only the title when it is the only one', () => {
+    const { title, sections } = splitDocument(`**Team plan**\n\n**Why**\n\n${lorem(30)}\n\n**How**\n\n${lorem(30)}`)
+    expect([title, ...sections.map(({ heading }) => heading)]).toEqual(['Team plan', 'Why', 'How'])
+    const part = (name: string) => `**${name}**\n\n**Why**\n\n${lorem(30)}\n\n**How**\n\n${lorem(30)}`
+    expect(headingsOf(`${part('Part one')}\n\n${part('Part two')}`)).toEqual(['Part one: Why', 'How', 'Part two: Why', 'How'])
   })
 
   test('text before the first heading is kept', () => {
