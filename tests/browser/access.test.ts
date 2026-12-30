@@ -1,12 +1,6 @@
 /** Keyboard only, screen readers, and small screens. */
-import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page } from '@playwright/test'
-import { expectNoSidewaysScroll, getLink, PLAN, section, seeResult, startReading, test } from './help.ts'
-
-async function expectAccessible(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([])
-}
+import { expect } from '@playwright/test'
+import { expectAccessible, expectNoSidewaysScroll, getLink, PLAN, section, seeResult, startReading, test } from './help.ts'
 
 test('all screens pass the accessibility check and never scroll sideways', async ({ page }) => {
   const check = async () => { await expectAccessible(page); await expectNoSidewaysScroll(page) }

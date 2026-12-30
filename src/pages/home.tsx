@@ -105,7 +105,7 @@ function App() {
         serverSilent={serverSilent}
         onChange={change}
         onRetry={() => void tellServer()}
-        onBack={() => { change({ cut: false }); go('read') }}
+        onBack={(open) => { change({ cut: false, ...(open !== undefined && { open }) }); go('read') }}
         onSent={(item) => { remember([item, ...sent]); replaceDraft(null); go('sent', 'replace') }}
       />
     )

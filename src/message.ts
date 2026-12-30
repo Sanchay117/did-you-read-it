@@ -4,7 +4,9 @@
  * The rule for all of them: only say what we know. We know which sections were
  * open and for how long. We don't know if anyone read or understood them.
  */
+import type { LeftIn } from './left-in.ts'
 import { inkFor, readerMinutes, sayEstimate, sayMinutes, sayTime, sayTimeShort, type Ink } from './reading.ts'
+import type { Section } from './split.ts'
 
 export interface Facts {
   /** Words in each section that is shown. */
@@ -88,15 +90,67 @@ function minutesSaved(before: number, after: number): number {
   return Math.max(0, readerMinutes(before) - Math.max(1, readerMinutes(after)))
 }
 
-/** What "Cut what I didn't read" would do, before anyone presses it. */
-export function cutFor(words: number[], seconds: number[]) {
+/** What is left without the sections nobody spent enough time on. The sender can cut them, and the reader can skip them. */
+export function cutFor(words: number[], seconds: number[], by: 'You' | 'They' = 'You') {
   const inks = inksOf(words, seconds)
   const kept = inks.flatMap((ink, i) => (ink === 'enough' ? [i] : []))
+  const saved = minutesSaved(sum(words), sum(kept.map((i) => words[i]!)))
   return {
     kept,
     cut: words.length - kept.length,
     never: inks.filter((ink) => ink === 'never').length,
     brief: inks.filter((ink) => ink === 'brief').length,
-    saves: together(`Saves them ${sayMinutes(minutesSaved(sum(words), sum(kept.map((i) => words[i]!))))}.`),
+    saved,
+    saves: together(`Saves ${by === 'You' ? 'them' : 'you'} ${sayMinutes(saved)}.`),
   }
+}
+
+const count = (n: number, thing: string) => `${n.toLocaleString('en')} ${thing}${n === 1 ? '' : 's'}`
+
+/** What stands before a part of a list, to get "a, b and c". */
+export const between = (i: number, all: number) => (i === 0 ? '' : i === all - 1 ? ' and ' : ', ')
+const listed = (parts: string[]) => parts.map((part, i) => between(i, parts.length) + part).join('')
+
+/**
+ * The sender's note about sections they never opened. The names go inside the sentence,
+ * or below it when there are more than three.
+ */
+export function noteFor(sections: number): { before: string; after: string; below: boolean } {
+  if (sections === 1) return { before: 'I never opened ', after: '. Please check it for me.', below: false }
+  if (sections <= 3) return { before: 'I never opened ', after: '. Please check these for me.', below: false }
+  return { before: together(`I never opened these ${sections} sections. Please check them for me:`), after: '', below: true }
+}
+
+/** The note in one line, for the sender. More than three names would be too long here. */
+export function sayNote(names: string[]): string {
+  const { before, after, below } = noteFor(names.length)
+  return below ? before.replace(/:$/, '.') : before + listed(names.map((name) => `“${name}”`)) + after
+}
+
+// Left in by mistake? ----------------------------------------------------------------
+
+export const sayThings = (things: number) => together(count(things, 'thing'))
+
+/** Where something is: "Goals for the quarter, and in 1 more place". */
+export const sayPlace = ({ section, more }: LeftIn, sections: Section[]) =>
+  (section === null ? 'The title' : sections[section]!.heading) + (more ? together(`, and in ${count(more, 'more place')}`) : '')
+
+/** So short that asking someone else to read it first would take longer than reading it. */
+export const isShort = (words: number) => readerMinutes(words) <= 2
+
+/** As many as someone wants to read in a chat. */
+const IN_A_REPLY = 3
+
+/** A polite reply to whoever sent it, to paste in a chat or an email. Empty when it is short and nothing looks wrong: then just read it. */
+export function replyFor(words: number, left: LeftIn[], sections: Section[], link: string): string {
+  const takes = `It would take me ${sayEstimate(words)} to read.`
+  if (!left.length) return isShort(words) ? '' : `Thanks for sending this. ${takes} Could you read it here first, and cut what I don’t need? ${link}`
+  const more = left.length - IN_A_REPLY
+  const quotes = left.slice(0, IN_A_REPLY).map((line) => `- ${sayPlace({ ...line, more: 0 }, sections)}: “${line.parts.join('')}”`)
+  return [
+    `Thanks for sending this. Before I read it, could you go through it once more? ${
+      left.length === 1 ? 'This looks like it was left in by mistake:' : 'These look like they were left in by mistake:'}`,
+    [...quotes, ...(more > 0 ? [`- and ${more} more`] : [])].join('\n'),
+    ...(isShort(words) ? [] : [`${takes} If you read it here first, you can also cut what I don’t need: ${link}`]),
+  ].join('\n\n')
 }

@@ -1,6 +1,6 @@
 /** The pieces every screen is made of: the sheet's sections and the yellow slip. */
-import type { ComponentChildren } from 'preact'
-import { useEffect, useMemo, useRef } from 'preact/hooks'
+import { createContext, type ComponentChildren } from 'preact'
+import { useContext, useEffect, useMemo, useRef } from 'preact/hooks'
 import type { SlipText } from '../message.ts'
 import type { Ink } from '../reading.ts'
 import { toBlocks, type Block } from '../split.ts'
@@ -35,14 +35,22 @@ export function Slip({ text, children }: { text: SlipText; children?: ComponentC
   )
 }
 
+/** What looks left in by mistake gets a red line in the text, the way a spelling mistake does. Null when nobody should see that. */
+export const Marks = createContext<RegExp | null>(null)
+
+function Marked({ text }: { text: string }) {
+  const marks = useContext(Marks)
+  return <>{marks ? text.split(marks).map((part, i) => (i % 2 ? <mark class="wavy">{part}</mark> : part)) : text}</>
+}
+
 /** Bold and code inside a line. Everything else in a pasted text stays exactly what it is: text. */
 function Words({ text }: { text: string }) {
   return (
     <>
       {text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).map((part) =>
-        /^\*\*.+\*\*$/.test(part) ? <strong>{part.slice(2, -2)}</strong>
+        /^\*\*.+\*\*$/.test(part) ? <strong><Marked text={part.slice(2, -2)} /></strong>
         : /^`.+`$/.test(part) ? <code>{part.slice(1, -1)}</code>
-        : part)}
+        : <Marked text={part} />)}
     </>
   )
 }
@@ -77,6 +85,8 @@ function SectionText({ text }: { text: string }) {
 }
 
 export interface Row {
+  /** Its number in the document, when not all sections are in the list. */
+  at?: number
   heading: string
   text: string
   ink: Ink | 'plain'
@@ -84,8 +94,10 @@ export interface Row {
   side: string
   /** The time is ticking, so a screen reader shouldn't read every change. */
   ticking?: boolean
-  /** Being cut right now. */
+  /** Being cut or hidden right now. */
   leaving?: boolean
+  /** What stands below its name, open or not. */
+  below?: ComponentChildren
 }
 
 interface SectionsProps {
@@ -98,7 +110,8 @@ interface SectionsProps {
 export function Sections({ rows, isOpen, onToggle, after }: SectionsProps) {
   return (
     <ol class="sections" role="list">
-      {rows.map((row, i) => {
+      {rows.map((row, place) => {
+        const i = row.at ?? place
         const open = isOpen?.(i) ?? false
         const line = (
           <>
@@ -108,12 +121,15 @@ export function Sections({ rows, isOpen, onToggle, after }: SectionsProps) {
         )
         return (
           <li key={i} class={`${row.ink}${open ? ' open' : ''}${row.leaving ? ' leaving' : ''}`}>
-            <h2>
-              {onToggle
-                ? <button type="button" id={`section-${i}`} class="line" aria-expanded={open} onClick={() => onToggle(i)}>{line}</button>
-                : <span class="line">{line}</span>}
-            </h2>
-            {open && <div class="inside"><SectionText text={row.text} />{after?.(i)}</div>}
+            <div>
+              <h2>
+                {onToggle
+                  ? <button type="button" id={`section-${i}`} class="line" aria-expanded={open} onClick={() => onToggle(i)}>{line}</button>
+                  : <span class="line">{line}</span>}
+              </h2>
+              {row.below}
+              {open && <div class="inside"><SectionText text={row.text} />{after?.(i)}</div>}
+            </div>
           </li>
         )
       })}

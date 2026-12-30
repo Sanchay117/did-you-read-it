@@ -114,11 +114,10 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 .never .line, .brief .line { color: var(--faded); }
 .never .heading, .brief .heading { font-weight: 400; }
 
-.sections > li { display: grid; grid-template-rows: 1fr; }
-.sections > li > h2 { min-height: 0; overflow: hidden; margin: 0 -6px; padding: 0 6px; }
-.sections > li.leaving { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.45s ease-in 0.1s, opacity 0.3s ease-out; }
-.sections:has(button) > li { display: block; }
-.sections:has(button) > li > h2 { overflow: visible; margin: 0; padding: 0; }
+.sections > .leaving { display: grid; animation: fold 0.45s ease-in 0.1s both, fade 0.3s ease-out both; }
+.sections > .leaving > div { min-height: 0; overflow: hidden; margin: 0 -6px; padding: 0 6px; }
+@keyframes fold { from { grid-template-rows: 1fr; } to { grid-template-rows: 0fr; } }
+@keyframes fade { to { opacity: 0; } }
 
 .inside { padding: 2px 0 26px; }
 .text { max-width: 62ch; line-height: 1.6; }
@@ -143,6 +142,22 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 .cut-names { margin-top: 14px; color: var(--faded); }
 .cut-names ul { display: flex; flex-wrap: wrap; gap: 0 20px; padding: 0; list-style: none; }
 .cut-names li { padding: 3px 0; min-width: 0; }
+
+/* Left in by mistake? --------------------------------------------------------- */
+
+.wavy { background: none; color: inherit; text-decoration: underline wavy #c8102e 1px; text-underline-offset: 4px; text-decoration-skip-ink: none; }
+.place { padding: 0; border: 0; background: none; font-weight: 500; line-height: 1.45; text-align: left; cursor: pointer; }
+.place:hover { background: #f1f4f5; }
+.mistakes { margin-top: 22px; }
+.mistakes h3 { font-size: 19px; line-height: 1.3; font-weight: 650; letter-spacing: -0.01em; }
+.mistakes > .help { margin-top: 6px; }
+.left-in { margin: 4px 0 0; padding: 0; list-style: none; }
+.left-in li { padding: 7px 0; }
+.left-here { padding: 0 0 12px; }
+.left-here .place { display: block; font-size: 16px; }
+.left-here .place + .place, .left-here .help { margin-top: 6px; }
+.still-in { margin: -4px 0 6px; }
+h2:has(button) + .left-here { padding-left: 17px; }
 
 /* Deciding and sending ------------------------------------------------------- */
 
@@ -215,7 +230,8 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 /* A file is being held over the page. */
 .paste textarea.over { background: #fff7d1; border-color: var(--ink); }
 .paste > .help { margin-top: 8px; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 14px; scroll-margin-bottom: 24px; }
+.below { scroll-margin-bottom: 24px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 14px; }
 .actions > p { flex: 1 1 100%; }
 .actions > p:empty { display: none; }
 .waiting { margin: 0 -8px 22px; padding: 12px 16px 6px; background: var(--slip); }
@@ -241,7 +257,7 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
   .page .sheet { width: 660px; min-height: 900px; padding: 34px 52px 40px 36px; }
   .rail, .reading .rail { display: block; position: absolute; left: calc(100% - 30px); top: 34px; bottom: 34px; width: 398px; }
   .rail .slip { margin: 0 0 22px; padding: 24px 24px 24px; }
-  .rail .next-step, .rail .note { padding-left: 48px; }
+  .rail .next-step, .rail .note, .rail .still-in { padding-left: 48px; }
   .title { font-size: 26px; margin-bottom: 14px; }
   .big { font-size: 38px; }
   .slip.live { position: sticky; top: 24px; display: block; }
@@ -274,7 +290,7 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sections > li.leaving { transition: none; }
+  .sections > .leaving { animation: none; display: none; }
 }
 
 @media print {

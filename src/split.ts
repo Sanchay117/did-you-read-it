@@ -213,8 +213,16 @@ function joinWhileTooMany(sections: Section[]): Section[] {
   return list
 }
 
+/** A chatbot sometimes puts the whole document in one block of code. It is still a document, with its own headings. */
+function outOfItsBlock(text: string): string {
+  const block = /^(```|~~~).*\n([\s\S]+?)\n\1[ \t]*$/m.exec(text)
+  const inside = block?.[2] ?? ''
+  if (!block || inside.length < text.length / 2 || (inside.match(/^#{1,6} \S/gm)?.length ?? 0) < 3 || !/^## \S/m.test(inside)) return text
+  return `${text.slice(0, block.index)}${inside}${text.slice(block.index + block[0].length)}`.trim()
+}
+
 export function splitDocument(raw: string): SplitDocument {
-  const text = clean(raw)
+  const text = outOfItsBlock(clean(raw))
   if (!text) return { title: '', sections: [] }
   const lines = text.split('\n')
   let headings = sectionHeadings(findHeadings(lines))

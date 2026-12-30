@@ -1,11 +1,9 @@
 /** The person who gets the documents asks someone to read theirs here first. */
-import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page } from '@playwright/test'
-import { expectNoSidewaysScroll, getLink, PLAN, seeResult, test } from './help.ts'
+import { expectAccessible, expectNoSidewaysScroll, getLink, PLAN, seeResult, test } from './help.ts'
 
 async function check(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([])
+  await expectAccessible(page)
   await expectNoSidewaysScroll(page)
 }
 

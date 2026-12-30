@@ -2,9 +2,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { ReadingClock, type ClockState } from '../clock.ts'
 import { wordsOf, type Draft } from '../draft.ts'
+import { cutAt, findLeftIn } from '../left-in.ts'
 import { sideFor, sum, together } from '../message.ts'
 import { inkFor, sayEstimate, sayTime } from '../reading.ts'
-import { bringUp, Sections, Top, useArrive } from './parts.tsx'
+import { bringUp, Marks, Sections, Top, useArrive } from './parts.tsx'
 
 interface ReadProps {
   draft: Draft
@@ -25,6 +26,7 @@ const STOPPED: Record<Exclude<ClockState, 'running'>, string> = {
 export function Read({ draft, onKeep, onDone }: ReadProps) {
   const heading = useArrive(`Reading: ${draft.title}`)
   const words = useMemo(() => wordsOf(draft), [draft.sections])
+  const marks = useMemo(() => cutAt(findLeftIn(draft)), [draft.sections])
   const clockRef = useRef<ReadingClock | null>(null)
   const clock = (clockRef.current ??= new ReadingClock(words, draft.spent))
   const [open, setOpen] = useState(draft.open)
@@ -60,6 +62,8 @@ export function Read({ draft, onKeep, onDone }: ReadProps) {
     }
     clock.setOnScreen(!document.hidden, now())
     if (draft.open !== null) clock.openSection(draft.open, now())
+    // They come back to a section further down.
+    if (draft.open) bringUp(draft.open, true)
     for (const name of SIGNS) window.addEventListener(name, sign, { passive: true })
     document.addEventListener('visibilitychange', seen)
     window.addEventListener('pagehide', keep)
@@ -112,19 +116,21 @@ export function Read({ draft, onKeep, onDone }: ReadProps) {
               <p class="stopped" role="status">{state === 'running' ? '' : STOPPED[state]}</p>
             </div>
           </div>
-          <Sections
-            rows={draft.sections.map((section, i) => ({
-              ...section,
-              ink: i === open ? 'plain' : inkFor(seconds[i]!, words[i]!),
-              side: sideFor(seconds[i]!, words[i]!, true),
-              ticking: i === open,
-            }))}
-            isOpen={(i) => i === open}
-            onToggle={toggle}
-            after={(i) => i < last
-              ? <button type="button" class="next" onClick={() => openSection(i + 1, true)}>Next: {draft.sections[i + 1]!.heading}</button>
-              : <button type="button" class="next" onClick={finish}>That was the last one. See my result</button>}
-          />
+          <Marks.Provider value={marks}>
+            <Sections
+              rows={draft.sections.map((section, i) => ({
+                ...section,
+                ink: i === open ? 'plain' : inkFor(seconds[i]!, words[i]!),
+                side: sideFor(seconds[i]!, words[i]!, true),
+                ticking: i === open,
+              }))}
+              isOpen={(i) => i === open}
+              onToggle={toggle}
+              after={(i) => i < last
+                ? <button type="button" class="next" onClick={() => openSection(i + 1, true)}>Next: {draft.sections[i + 1]!.heading}</button>
+                : <button type="button" class="next" onClick={finish}>That was the last one. See my result</button>}
+            />
+          </Marks.Provider>
         </article>
       </main>
     </>

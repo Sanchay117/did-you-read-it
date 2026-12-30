@@ -1,8 +1,10 @@
 /** Step 3: see your own result first, and cut what you didn't read. */
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { ServerTrouble } from '../api.ts'
 import { cutNamesOf, keptOf, secondsOf, secondsUnconfirmed, send, wordsOf, type Draft, type SentItem } from '../draft.ts'
-import { cutFor, inksOf, sideFor, slipFor } from '../message.ts'
+import { findLeftIn } from '../left-in.ts'
+import { cutFor, inksOf, sayThings, sideFor, slipFor } from '../message.ts'
+import { LeftInHere } from './LeftIn.tsx'
 import { CutNames, Sections, Slip, Top, useArrive } from './parts.tsx'
 
 interface ResultProps {
@@ -11,7 +13,8 @@ interface ResultProps {
   serverSilent: boolean
   onChange(change: Partial<Draft>): void
   onRetry(): void
-  onBack(): void
+  /** Back to reading, where they were or in this section. */
+  onBack(section?: number): void
   onSent(item: SentItem): void
 }
 
@@ -59,6 +62,17 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
     'You',
   )
 
+  const left = useMemo(() => findLeftIn(draft), [draft.sections])
+  const still = left.filter(({ section }) => section === null || kept.includes(section))
+  const leftIn = (section: number | null) => (
+    <LeftInHere lines={left.filter((line) => line.section === section)} onGo={() => onBack(section ?? undefined)} />
+  )
+  const toFirstLeft = () => {
+    const first = document.querySelector<HTMLElement>('.left-here .place')
+    first?.scrollIntoView({ block: 'center' })
+    first?.focus({ preventScroll: true })
+  }
+
   const cut = () => {
     onChange({ cut: true })
     setDeciding(false)
@@ -88,18 +102,21 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
           <h1 class="title" ref={heading} tabIndex={-1}>{draft.title}</h1>
           <div class="rail"><div class="pinned" ref={pinned}>
             <Slip text={slip} />
+            {still.length > 0 && (
+              <p class="still-in"><button type="button" class="quiet" onClick={toFirstLeft}>Left in by mistake? See {sayThings(still.length)} in&nbsp;red</button></p>
+            )}
             {deciding ? (
               <div class="next-step">
                 {plan.kept.length > 0 ? (
                   <>
                     <button type="button" class="button wide-button" onClick={cut}>Cut what I didn’t read</button>
                     <p>Leaves {plan.kept.length} of {words.length} sections. {plan.saves}</p>
-                    <button type="button" class="quiet" onClick={onBack}>Keep reading</button>
+                    <button type="button" class="quiet" onClick={() => onBack()}>Keep reading</button>
                     <button type="button" class="quiet" onClick={() => setDeciding(false)}>Next, without cutting</button>
                   </>
                 ) : (
                   <>
-                    <button type="button" class="button wide-button" onClick={onBack}>Keep reading</button>
+                    <button type="button" class="button wide-button" onClick={() => onBack()}>Keep reading</button>
                     <p>You can cut what you didn’t read. Here, that would leave nothing.</p>
                     <button type="button" class="quiet" onClick={() => setDeciding(false)}>Next: get the link</button>
                   </>
@@ -152,16 +169,19 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
                     {serverSilent && <button type="button" class="button wide-button" onClick={onRetry}>Try again</button>}
                   </>
                 )}
-                <button type="button" class="quiet" onClick={onBack}>Keep reading</button>
+                <button type="button" class="quiet" onClick={() => onBack()}>Keep reading</button>
               </div>
             )}
           </div></div>
+          {leftIn(null)}
           <Sections
             rows={shown.map((i) => ({
               ...draft.sections[i]!,
+              at: i,
               ink: draft.timed ? inks[i]! : 'plain',
               side: draft.timed ? sideFor(seconds[i]!, words[i]!) : '',
               leaving: leaving && !kept.includes(i),
+              below: leftIn(i),
             }))}
           />
           {!leaving && <CutNames names={cutNamesOf(draft)} />}

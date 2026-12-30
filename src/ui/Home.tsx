@@ -4,10 +4,12 @@ import { sayAsked } from '../ask.ts'
 import type { Draft, SentItem } from '../draft.ts'
 import { EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE } from '../example.ts'
 import { isPdf, KINDS, loadReader, readFile } from '../file.ts'
+import { findLeftIn, placeIn, type LeftIn } from '../left-in.ts'
 import { readFormatted } from '../paste.ts'
 import { sayEstimate } from '../reading.ts'
 import { MOST_CHARACTERS, splitDocument, wordsIn, type SplitDocument } from '../split.ts'
-import { sum } from '../message.ts'
+import { sayThings, sum } from '../message.ts'
+import { LeftInList } from './LeftIn.tsx'
 import { SentList } from './Sent.tsx'
 import { Sections, Slip, Top } from './parts.tsx'
 
@@ -50,7 +52,7 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
   const box = useRef<HTMLTextAreaElement>(null)
   const start = useRef<HTMLButtonElement>(null)
   const picker = useRef<HTMLInputElement>(null)
-  const actions = useRef<HTMLDivElement>(null)
+  const below = useRef<HTMLDivElement>(null)
   const filled = useRef(false)
 
   const document_ = useMemo(() => splitDocument(text.slice(0, MOST_CHARACTERS)), [text])
@@ -58,6 +60,7 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
   const onlyLink = isLink(text)
   const ready = document_.sections.length > 0 && !tooLong && !onlyLink && !file.reading
   const isSample = Boolean(origin?.sample) && text === origin?.text
+  const left = useMemo(() => (ready ? findLeftIn(document_) : []), [document_, ready])
 
   const change = (words: string) => {
     setText(words)
@@ -125,9 +128,25 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
 
   // A long text fills the box, and what comes next can be below the screen. Then a paste looks like nothing happened.
   useEffect(() => {
-    if (filled.current) actions.current?.scrollIntoView({ block: 'nearest' })
+    if (filled.current) below.current?.scrollIntoView({ block: 'nearest' })
     filled.current = false
   }, [text])
+
+  /** Selects it in the box, so they can type over it. */
+  const select = (line: LeftIn) => {
+    const area = box.current!
+    const place = placeIn(text, line)
+    area.focus()
+    if (!place) return
+    area.setSelectionRange(...place)
+    // A box doesn't go to what is selected by itself. A copy of it with only the text before that tells us how far down it is.
+    const copy = area.cloneNode() as HTMLTextAreaElement
+    copy.value = text.slice(0, place[0])
+    copy.style.cssText = `position: absolute; visibility: hidden; height: 0; width: ${area.offsetWidth}px`
+    area.after(copy)
+    area.scrollTop = copy.scrollHeight - area.clientHeight / 2
+    copy.remove()
+  }
 
   const paste = (event: ClipboardEvent) => {
     const area = box.current
@@ -215,7 +234,8 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
           <p class="help" id="paste-lock">
             Your text is locked in this browser before it’s sent. The key is only in your link, so we can’t read it.
           </p>
-          <div class="actions" ref={actions}>
+          <div class="below" ref={below}>
+          <div class="actions">
             <p id="paste-summary" role="status">
               {file.reading ? 'Reading your file…'
                 : file.trouble ? <strong>{file.trouble}</strong>
@@ -227,6 +247,7 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
                     {document_.sections.length === 1 ? '1 section' : `${document_.sections.length} sections`}
                     , {sayEstimate(sum(document_.sections.map(wordsIn)))} to read.
                     {origin?.note && <span class="help">{origin.note}</span>}
+                    {left.length > 0 && <span class="unseen"> {sayThings(left.length)} may be left in by mistake.</span>}
                   </>
                 ) : null}
             </p>
@@ -259,6 +280,14 @@ export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, 
             >
               Start reading
             </button>
+          </div>
+          {left.length > 0 && (
+            <div class="mistakes">
+              <h3>Left in by mistake?</h3>
+              <LeftInList lines={left} sections={document_.sections} onGo={select} />
+              <p class="help">Press one to find it in the box, and fix it there. We only look for blanks and for what a chatbot said. A wrong number you only find by reading.</p>
+            </div>
+          )}
           </div>
         </section>
 
