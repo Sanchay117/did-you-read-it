@@ -21,6 +21,13 @@ export const EXAMPLE_SECTIONS: { heading: string; seconds: number }[] = [
   { heading: 'Next steps', seconds: 9 },
 ]
 
+/** Lines in our sample that nobody who read it would have sent. They are all in sections that this sender never opened. */
+export const STILL_IN_THERE = [
+  'As of my last update, I do not have access to your real customer numbers',
+  'from [insert current number] days',
+  '(Source: add the real survey here.)',
+]
+
 export const EXAMPLE_SLIP = {
   spent: 'They spent 38\u00a0seconds on\u00a0this.',
   takes: 'It will take you about 22\u00a0minutes.',

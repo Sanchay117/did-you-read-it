@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE } from '../src/example.ts'
+import { EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE, STILL_IN_THERE } from '../src/example.ts'
 import { cutFor, inksOf, sideFor, slipFor, sum } from '../src/message.ts'
 import { splitDocument, wordsIn } from '../src/split.ts'
 
@@ -21,6 +21,14 @@ describe('the 38-second example is true to our own rules', () => {
     const inks = inksOf(words, seconds)
     expect(inks.filter((ink) => ink === 'enough')).toHaveLength(3)
     expect(inks.filter((ink) => ink === 'never')).toHaveLength(11)
+  })
+
+  test('the lines nobody noticed are really in there, in sections that were never opened', () => {
+    expect(STILL_IN_THERE.length).toBeGreaterThan(1)
+    for (const line of STILL_IN_THERE) {
+      const at = sample.sections.findIndex(({ text }) => text.replaceAll('**', '').includes(line))
+      expect(EXAMPLE_SECTIONS[at], line).toMatchObject({ seconds: 0 })
+    }
   })
 
   test('cutting leaves three sections and saves the reader 20 minutes', () => {

@@ -179,6 +179,10 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 .more .facts { margin-top: 2px; }
 .ask-too { margin-top: 26px; font-size: 19px; line-height: 1.4; }
 .ask-too a { font-weight: 600; }
+.leftovers { margin: 0 0 20px; }
+.leftovers ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.leftovers li { font-weight: 500; }
+.leftovers li + li { margin-top: 6px; }
 
 .narrow .sheet > * + * { margin-top: 16px; }
 .narrow .sheet > h2 { margin-top: 34px; }
