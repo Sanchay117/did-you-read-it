@@ -71,6 +71,12 @@ test('paste, go through it, tell them what you didn’t open, send, open, delete
   await expect(aside).toContainText(/old\.ts ?Deleted, \+0 −40/)
   await expect(aside).toContainText('The whole change is 8 files: 11 lines added and 44 removed.')
 
+  // What we can't check is one press away.
+  const checks = reader.getByText('The time for each file comes from their own browser, and our server can’t check it.')
+  await expect(checks).toBeHidden()
+  await reader.getByText('How we measure, and what we can’t check').click()
+  await expect(checks).toBeVisible()
+
   await page.getByRole('button', { name: 'Delete it' }).click()
   await page.getByRole('button', { name: 'Delete for everyone' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Send a document')
