@@ -108,7 +108,7 @@ function App() {
         onChange={change}
         onRetry={() => void tellServer()}
         onBack={(open) => {
-          change({ cut: false, tell: false, ...(open !== undefined && { open }) })
+          change({ tell: false, ...(open !== undefined && { open }) })
           setToRed(open !== undefined)
           go('read')
         }}

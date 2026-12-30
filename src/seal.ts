@@ -14,7 +14,7 @@ export interface SealedDocument {
   /** True when it is the sample document we wrote, so the reader is told. */
   sample: boolean
   sections: Section[]
-  /** What the sections that were cut are called, so the reader knows what is missing. Only there when something was cut. */
+  /** What the missing sections are called. Only in links from before 31 December 2026, when our page could still cut some. */
   cutNames?: string[]
   /** Only there when the sender asks the reader to check the sections they never opened. */
   tell?: true

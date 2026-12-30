@@ -1,11 +1,11 @@
-/** Step 3: see your own result first. Then cut what you didn't read, or say which sections you didn't open. */
+/** Step 3: see your own result first. Then keep reading, or tell them which sections you never opened. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { ServerTrouble } from '../api.ts'
-import { cutNamesOf, keptOf, neverOpened, secondsOf, secondsUnconfirmed, send, wordsOf, type Draft, type SentItem } from '../draft.ts'
+import { neverOpened, secondsOf, secondsUnconfirmed, send, wordsOf, type Draft, type SentItem } from '../draft.ts'
 import { findLeftIn } from '../left-in.ts'
-import { cutFor, inksOf, sayNote, sayThings, sideFor, slipFor } from '../message.ts'
+import { inksOf, sayNote, sayThings, sideFor, slipFor } from '../message.ts'
 import { LeftInHere } from './LeftIn.tsx'
-import { calm, CutNames, Sections, Slip, Top, useArrive, useLeaving } from './parts.tsx'
+import { calm, Sections, Slip, Top, useArrive } from './parts.tsx'
 
 interface ResultProps {
   draft: Draft
@@ -32,15 +32,13 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
   const heading = useArrive(`Your result: ${draft.title}`)
   const words = wordsOf(draft)
   const seconds = secondsOf(draft)
-  const plan = cutFor(words, seconds)
   const inks = inksOf(words, seconds)
   const never = neverOpened(draft)
 
-  const [deciding, setDeciding] = useState(plan.cut > 0 && !draft.cut && !draft.tell)
-  const [leaving, leave] = useLeaving()
+  const [unconfirmed] = useState(() => (draft.id ? secondsUnconfirmed(draft) > LONGEST_HOLD : false))
+  const [deciding, setDeciding] = useState(never.length > 0 && !draft.tell && !unconfirmed)
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState('')
-  const [unconfirmed] = useState(() => (draft.id ? secondsUnconfirmed(draft) > LONGEST_HOLD : false))
 
   useEffect(() => {
     if (unconfirmed && draft.timed) onChange({ timed: false })
@@ -54,15 +52,10 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
     arrived.current = true
   }, [deciding])
 
-  const kept = keptOf(draft)
-  const shown = leaving || !draft.cut ? draft.sections.map((_, i) => i) : kept
-  const slip = slipFor(
-    { words: kept.map((i) => words[i]!), seconds: draft.timed ? kept.map((i) => seconds[i]!) : null, cut: draft.cut ? plan.cut : 0 },
-    'You',
-  )
+  /** No section was open long enough. Then the best thing to do next is to read it. */
+  const hardlyRead = !inks.includes('enough')
 
   const left = useMemo(() => findLeftIn(draft), [draft.sections])
-  const still = left.filter(({ section }) => section === null || kept.includes(section))
   const leftIn = (section: number | null) => (
     <LeftInHere lines={left.filter((line) => line.section === section)} onGo={() => onBack(section ?? undefined)} />
   )
@@ -72,19 +65,9 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
     first?.focus({ preventScroll: true })
   }
 
-  const cut = () => {
-    onChange({ cut: true })
-    setDeciding(false)
-    leave()
-  }
-  /** Some things have to stay in, read or not. Then the reader can at least know where to look. */
-  const tell = () => {
-    onChange({ tell: true })
-    setDeciding(false)
-  }
-  const undo = () => {
-    onChange({ cut: false, tell: false })
-    setDeciding(true)
+  const tell = (yes: boolean) => {
+    onChange({ tell: yes })
+    setDeciding(!yes)
   }
   const getLink = async () => {
     setSending(true)
@@ -104,44 +87,27 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
         <article class="sheet">
           <h1 class="title" ref={heading} tabIndex={-1}>{draft.title}</h1>
           <div class="rail"><div class="pinned" ref={pinned}>
-            <Slip text={slip} />
-            {still.length > 0 && (
-              <p class="still-in"><button type="button" class="quiet" onClick={toFirstLeft}>Left in by mistake? See {sayThings(still.length)} in&nbsp;red</button></p>
+            <Slip text={slipFor({ words, seconds: draft.timed ? seconds : null }, 'You')} />
+            {left.length > 0 && (
+              <p class="still-in"><button type="button" class="quiet" onClick={toFirstLeft}>Left in by mistake? See {sayThings(left.length)} in&nbsp;red</button></p>
             )}
             {deciding ? (
               <div class="next-step">
-                {plan.kept.length > 0 ? (
-                  <>
-                    <button type="button" class="button wide-button" onClick={cut}>Cut what I didn’t read</button>
-                    <p>Leaves {plan.kept.length} of {words.length} sections. {plan.saves}</p>
-                  </>
-                ) : (
-                  <>
-                    <button type="button" class="button wide-button" onClick={() => onBack()}>Keep reading</button>
-                    <p>You can cut what you didn’t read. Here, that would leave nothing.</p>
-                  </>
-                )}
-                {never.length > 0 && (
-                  <>
-                    <button type="button" class="button outlined wide-button" onClick={tell}>Tell them what I didn’t open</button>
-                    <p>Cuts nothing. Puts a note at the top of their page.</p>
-                  </>
-                )}
-                {plan.kept.length > 0 && <button type="button" class="quiet" onClick={() => onBack()}>Keep reading</button>}
-                <button type="button" class="quiet" onClick={() => setDeciding(false)}>Next, as it is</button>
+                {hardlyRead && <button type="button" class="button wide-button" onClick={() => onBack()}>Keep reading</button>}
+                <button type="button" class={`button wide-button${hardlyRead ? ' outlined' : ''}`} onClick={() => tell(true)}>Tell them what I didn’t open</button>
+                <p>Puts a note at the top of their page.</p>
+                {!hardlyRead && <button type="button" class="quiet" onClick={() => onBack()}>Keep reading</button>}
+                <button type="button" class="quiet" onClick={() => setDeciding(false)}>Next, without a note</button>
               </div>
             ) : (
               <div class="next-step">
-                {draft.cut && (
-                  <p class="done" role="status">
-                    <strong>{plan.saves}</strong> <button type="button" class="quiet" onClick={undo}>Undo</button>
-                  </p>
-                )}
                 {draft.tell && never.length > 0 && (
                   <div class="told" role="status">
                     <blockquote>{sayNote(never, words.length)}</blockquote>
-                    <p class="help">This will be at the top of their page.</p>
-                    <button type="button" class="quiet" onClick={undo}>Take it out</button>
+                    <div class="below">
+                      <p class="help">This will be at the top of their page.</p>
+                      <button type="button" class="quiet" onClick={() => tell(false)}>Take it out</button>
+                    </div>
                   </div>
                 )}
                 <label class="field">
@@ -190,16 +156,13 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
           </div></div>
           {leftIn(null)}
           <Sections
-            rows={shown.map((i) => ({
-              ...draft.sections[i]!,
-              at: i,
+            rows={draft.sections.map((section, i) => ({
+              ...section,
               ink: draft.timed ? inks[i]! : 'plain',
               side: draft.timed ? sideFor(seconds[i]!, words[i]!) : '',
-              leaving: leaving && !kept.includes(i),
               below: leftIn(i),
             }))}
           />
-          {!leaving && <CutNames names={cutNamesOf(draft)} />}
         </article>
       </main>
     </>

@@ -215,17 +215,11 @@ describe('our own sample', () => {
       '- Where customers get stuck: “(Source: add the real survey here.)”',
       '- and 5 more',
       '',
-      'It would take me about 22 minutes to read. If you read it here first, you can also cut what I don’t need: https://example.com/#asked-by=Priya',
+      'It would take me about 22 minutes to read. If you read it here first, I’ll also know which parts to focus on: https://example.com/#asked-by=Priya',
     ].join('\n'))
     expect(replyFor(words, [], sections, 'https://example.com')).toBe(
-      'Thanks for sending this. It would take me about 22 minutes to read. Could you read it here first, and cut what I don’t need? https://example.com',
+      'Thanks for sending this. It would take me about 22 minutes to read. Could you read it here first, so I know which parts to focus on? https://example.com',
     )
-  })
-
-  test('for a few minutes of reading we don’t ask for something shorter', () => {
-    const link = 'https://example.com'
-    expect(replyFor(1200, [], sections, link)).toBe(`Thanks for sending this. It would take me about 5 minutes to read. Could you read it here first, so I know which parts to focus on? ${link}`)
-    expect(replyFor(1200, lines.slice(1, 2), sections, link)).toMatch(/If you read it here first, I’ll also know which parts to focus on: https:\/\/example\.com$/)
   })
 
   test('something short is quicker to read than to send back', () => {

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE, MISSED } from '../src/example.ts'
 import { findLeftIn } from '../src/left-in.ts'
-import { cutFor, inksOf, noteFor, sayNote, sideFor, skipFor, slipFor, stopAfter, sum } from '../src/message.ts'
+import { inksOf, noteFor, sayNote, sideFor, skipFor, slipFor, stopAfter, sum } from '../src/message.ts'
 import { splitDocument, wordsIn } from '../src/split.ts'
 
 const plain = (text: string) => text.replaceAll('\u00a0', ' ')
@@ -40,16 +40,6 @@ describe('the 38-second example is true to our own rules', () => {
     expect(last.parts).toHaveLength(1)
     expect(inSection(last.section)).toEqual([])
   })
-
-  test('cutting leaves three sections and saves the reader 20 minutes', () => {
-    const plan = cutFor(words, seconds)
-    expect(plan.kept).toEqual([0, 7, 13])
-    expect(plain(plan.saves)).toBe('Saves them about 20 minutes.')
-    const kept = slipFor({ words: plan.kept.map((i) => words[i]!), seconds: plan.kept.map((i) => seconds[i]!), cut: plan.cut }, 'They')
-    expect(plain(Object.values(kept).flat().join(' '))).toBe(
-      'They spent 38 seconds on this. It will take you about 2 minutes. They cut 11 of 14 sections before sending. The other 3 were open long enough to read.',
-    )
-  })
 })
 
 describe('"Read only what they read"', () => {
@@ -80,6 +70,19 @@ describe('"Read only what they read"', () => {
     expect(skip([400, 400], [0, 1])).toBeNull() // nothing would be left
     expect(skip([1000, 30], [99, 0])).toBeNull() // not even a minute
   })
+
+  test('at any size, it saves at least a minute and says the same times as the yellow note', () => {
+    const minutes = (words: number) => Number(/about (\d+) minute/.exec(plain(slipFor({ words: [words], seconds: [999] }, 'They').takes))?.[1] ?? 0)
+    for (let read = 10; read < 3000; read += 70) {
+      for (let rest = 10; rest < 6000; rest += 130) {
+        const [left, all] = [minutes(read), minutes(read + rest)]
+        const says = left ? `about ${left} minute${left === 1 ? '' : 's'}` : 'less than a minute'
+        expect(skip([read, rest], [999, 0])?.[0] ?? null, `${read} words read, ${rest} not`).toBe(
+          all > Math.max(1, left) ? `1 section, ${says} instead of ${all}.` : null,
+        )
+      }
+    }
+  })
 })
 
 describe('"Tell them what I didn’t open"', () => {
@@ -94,33 +97,6 @@ describe('"Tell them what I didn’t open"', () => {
   test('the reader gets the same words', () => {
     expect(noteFor(11, 14)).toMatchObject({ named: false, after: '' })
     expect(noteFor(2, 14)).toMatchObject({ named: true, after: '. Please check these for me.' })
-  })
-})
-
-describe('what cutting saves', () => {
-  const saves = (kept: number, cut: number) => plain(cutFor([kept, cut], [999, 0]).saves)
-
-  test('fits the two times people see', () => {
-    expect(saves(476, 4760)).toBe('Saves them about 20 minutes.') // about 22 becomes about 2
-    expect(saves(400, 60)).toBe('Saves them less than a minute.') // about 2 stays about 2
-    expect(saves(100, 60)).toBe('Saves them less than a minute.') // less than one stays less than one
-  })
-
-  test('is never all of it, because something is still left to read', () => {
-    expect(saves(117, 1109)).toBe('Saves them about 4 minutes.') // about 5 becomes less than one
-    expect(saves(170, 230)).toBe('Saves them about 1 minute.') // about 2 becomes less than one
-    expect(saves(170, 100)).toBe('Saves them less than a minute.') // about 1 becomes less than one
-  })
-
-  test('adds up at any size', () => {
-    const minutes = (text: string) => Number(/about (\d+) minute/.exec(plain(text))?.[1] ?? 0)
-    const takes = (words: number) => minutes(slipFor({ words: [words], seconds: [999], cut: 0 }, 'You').takes)
-    for (let kept = 10; kept < 3000; kept += 70) {
-      for (let cut = 10; cut < 6000; cut += 130) {
-        const adds = minutes(saves(kept, cut)) + Math.max(1, takes(kept))
-        expect(adds, `${kept} words stay, ${cut} go`).toBe(Math.max(1, takes(kept + cut)))
-      }
-    }
   })
 })
 
@@ -153,21 +129,15 @@ describe('we only say what we know', () => {
     }
   })
 
-  test('what was cut comes first, so the rest can’t sound like praise for all of it', () => {
-    const small = (by: 'You' | 'They', seconds: number[] | null, cut: number) =>
-      slipFor({ words: (seconds ?? [60, 60]).map(() => 400), seconds, cut }, by).small.map(plain)
-    expect(small('They', [60, 60, 60], 3)).toEqual(['They cut 3 of 6 sections before sending.', 'The other 3 were open long enough to read.'])
-    expect(small('They', [60], 1)).toEqual(['They cut 1 of 2 sections before sending.', 'The other one was open long enough to read.'])
-    expect(small('They', null, 1)).toEqual(['They cut 1 of 3 sections before sending.'])
-    // Our own button never leaves a section that wasn't opened. Someone who edits the page can.
-    expect(small('They', [60, 0], 1)).toEqual(['They cut 1 of 3 sections before sending.', '1 of 2 sections was never opened.'])
-    expect(small('They', [60, 60], 0)).toEqual(['Both sections were open long enough to read.'])
-  })
-
-  test('the sender knows that the names of what they cut go along', () => {
-    const cut = (count: number) => plain(slipFor({ words: [400], seconds: [60], cut: count }, 'You').small[0]!)
-    expect(cut(1)).toBe('You cut 1 of 2 sections. They will see only its name.')
-    expect(cut(5)).toBe('You cut 5 of 6 sections. They will see only the names.')
+  test('a link with sections missing says that first, so the rest can’t sound like praise for all of it', () => {
+    const small = (seconds: number[] | null, cut: number) =>
+      slipFor({ words: (seconds ?? [60, 60]).map(() => 400), seconds, cut }, 'They').small.map(plain)
+    expect(small([60, 60, 60], 3)).toEqual(['They cut 3 of 6 sections before sending.', 'The other 3 were open long enough to read.'])
+    expect(small([60], 1)).toEqual(['They cut 1 of 2 sections before sending.', 'The other one was open long enough to read.'])
+    expect(small(null, 1)).toEqual(['They cut 1 of 3 sections before sending.'])
+    // Our own page never cut only some of what wasn't opened. Someone who edits it can.
+    expect(small([60, 0], 1)).toEqual(['They cut 1 of 3 sections before sending.', '1 of 2 sections was never opened.'])
+    expect(small([60, 60], 0)).toEqual(['Both sections were open long enough to read.'])
   })
 
   test('with the time left out there is no number and no hint', () => {

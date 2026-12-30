@@ -181,9 +181,8 @@ h2:has(button) + .left-here { padding-left: 17px; }
 .pinned { scroll-margin: 12px 0; }
 .next-step { display: flow-root; margin-bottom: 14px; }
 .next-step > p { margin: 10px 0 2px; }
-.next-step > p + .wide-button { margin-top: 16px; }
+.next-step > p + .wide-button, .next-step > .wide-button + .wide-button { margin-top: 16px; }
 .next-step > .quiet { margin-right: 22px; }
-.next-step .done { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; margin: -6px 0 10px; }
 .help { display: block; color: var(--soft); font-size: 15px; line-height: 1.4; font-weight: 400; }
 .field { display: block; margin: 4px 0 16px; font-weight: 600; }
 .field input, .link {
@@ -195,8 +194,11 @@ h2:has(button) + .left-here { padding-left: 17px; }
 .problem { margin: 0 0 12px; font-weight: 600; }
 
 .note { margin: 0 0 16px; }
-.told { margin: 0 0 10px; }
+.told { margin: 0 0 6px; }
+.told .below { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; }
 .told .help { margin-top: 4px; }
+/* It stays 44px high to press. These only close the gaps around it, so "Get the link" fits on a small laptop. */
+.told .quiet { margin: -8px 0 -4px; }
 .note blockquote, .told blockquote { font-size: 19px; line-height: 1.35; font-weight: 500; }
 .note blockquote::before, .told blockquote::before { content: '“'; }
 .note blockquote::after, .told blockquote::after { content: '”'; }

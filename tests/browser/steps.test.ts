@@ -1,8 +1,9 @@
 /** The four steps, the way a real person goes through them. */
 import { expect } from '@playwright/test'
-import { expectNoSidewaysScroll, getLink, PLAN, secondsIn, section, seeResult, startReading, test } from './help.ts'
+import { lock } from '../../src/seal.ts'
+import { expectAccessible, expectNoSidewaysScroll, getLink, PLAN, secondsIn, section, seeResult, startReading, test } from './help.ts'
 
-test('paste, read, cut, send, open, delete', async ({ page, context }) => {
+test('paste, read, see your result, send, open, delete', async ({ page, context }) => {
   await startReading(page)
   await page.waitForTimeout(2200)
   await page.getByRole('button', { name: 'Next: Cost' }).click()
@@ -14,11 +15,8 @@ test('paste, read, cut, send, open, delete', async ({ page, context }) => {
   await expect(page.getByText('Only you can see this until you send it.')).toBeVisible()
   await expect(page.locator('.slip')).toContainText('1 of 3 sections was never opened.')
   expect(await secondsIn(page)).toBeGreaterThanOrEqual(4)
-  await page.getByRole('button', { name: 'Cut what I didn’t read' }).click()
-  await expect(page.locator('.sections > li')).toHaveCount(2)
-  await expect(page.locator('.slip')).toContainText('The other 2 were open long enough to read.')
-  await expect(page.locator('.slip')).toContainText('You cut 1 of 3 sections. They will see only its name.')
-  await expect(page.locator('.cut-names')).toHaveText('Cut before sending:Details')
+  await expect(page.locator('.sections > li', { hasText: 'Details' })).toContainText('Never opened')
+  await page.getByRole('button', { name: 'Next, without a note' }).click()
   await page.getByLabel('Add one line in your own words').fill('I wrote this by hand.')
   const link = await getLink(page)
 
@@ -27,11 +25,11 @@ test('paste, read, cut, send, open, delete', async ({ page, context }) => {
   const reader = await other.newPage()
   await reader.goto(link)
   await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Team plan')
-  await expect(reader.locator('.slip')).toContainText('They cut 1 of 3 sections before sending.')
+  await expect(reader.locator('.slip')).toContainText('1 of 3 sections was never opened.')
   await expect(reader.getByText('I wrote this by hand.')).toBeVisible()
   await expect(reader.getByText('Added by the sender. We didn’t measure this.')).toBeVisible()
   // The page stays short on a phone. What we measure, and what we can't check, is one press away.
-  const checks = reader.getByText('The total can’t be longer than that, plus 10 seconds for a slow connection. The time for each section, and what the cut ones are called, comes from their own browser, and our server can’t check it.')
+  const checks = reader.getByText('The total can’t be longer than that, plus 10 seconds for a slow connection. The time for each section comes from their own browser, and our server can’t check it.')
   await expect(checks).toBeHidden()
   await reader.getByText('How we measure, and what we can’t check').click()
   await expect(checks).toBeVisible()
@@ -39,11 +37,10 @@ test('paste, read, cut, send, open, delete', async ({ page, context }) => {
   await section(reader, 'Cost').click()
   await expect(reader.getByText('It costs 40 dollars a month.')).toBeVisible()
 
-  // They know what is missing, and its text never left the sender's browser.
-  await expect(reader.locator('.cut-names')).toHaveText('Cut before sending:Details')
-  await expect(section(reader, 'Details')).toHaveCount(0)
+  // All of it is there, opened or not.
+  await expect(reader.locator('.sections > li')).toHaveCount(3)
   await reader.getByRole('button', { name: 'Open all sections' }).click()
-  await expect(reader.getByText('Detail number')).toHaveCount(0)
+  await expect(reader.getByText('Detail number 40 explains')).toBeVisible()
   await expectNoSidewaysScroll(reader)
 
   // The sender takes it back.
@@ -55,18 +52,14 @@ test('paste, read, cut, send, open, delete', async ({ page, context }) => {
   await other.close()
 })
 
-test('after a cut, the note and the next button are both on the screen, and you can undo it', async ({ page }) => {
+test('your result has one big button, and after the next step your time and “Get the link” are both on the screen', async ({ page }) => {
   await startReading(page)
   await page.waitForTimeout(1200)
   await seeResult(page)
-  await page.getByRole('button', { name: 'Cut what I didn’t read' }).click()
+  await expect(page.locator('.next-step .button')).toHaveText(['Tell them what I didn’t open'])
+  await page.getByRole('button', { name: 'Next, without a note' }).click()
   await expect(page.getByText(/^You spent/)).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole('button', { name: 'Get the link' })).toBeInViewport({ ratio: 1 })
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(page.locator('.sections > li')).toHaveCount(3)
-  await expect(page.locator('.cut-names')).toHaveCount(0)
-  await expect(page.locator('.slip')).toContainText('2 of 3 sections were never opened.')
-  await expect(page.getByRole('button', { name: 'Cut what I didn’t read' })).toBeVisible()
 })
 
 test('after a paste, what we made of it and the next button are on the screen', async ({ page, context }) => {
@@ -127,7 +120,7 @@ test('the last seconds of a section count too', async ({ page }) => {
 test('the time can be left out, and then no number is shown to anyone', async ({ page, context }) => {
   await startReading(page)
   await seeResult(page)
-  await page.getByRole('button', { name: 'Next, as it is' }).click()
+  await page.getByRole('button', { name: 'Next, without a note' }).click()
   await page.getByLabel('Leave the time out').check()
   await expect(page.locator('.slip')).toContainText('No time will be shown.')
   const link = await getLink(page)
@@ -139,10 +132,11 @@ test('the time can be left out, and then no number is shown to anyone', async ({
   await expect(reader.locator('.never')).toHaveCount(0)
 })
 
-test('nothing opened long enough: we send you back to reading, not an empty document', async ({ page }) => {
+test('nothing opened long enough: the black button takes you back to reading', async ({ page }) => {
   await startReading(page, PLAN.replace('We lose two hours a week to a slow report.', 'word '.repeat(300)))
   await seeResult(page)
-  await expect(page.getByText('You can cut what you didn’t read. Here, that would leave nothing.')).toBeVisible()
+  await expect(page.locator('.next-step .button')).toHaveText(['Keep reading', 'Tell them what I didn’t open'])
+  await expect(page.locator('.next-step .button:not(.outlined)')).toHaveText('Keep reading')
   await page.getByRole('button', { name: 'Keep reading' }).click()
   await expect(page.getByRole('timer')).toBeVisible()
 })
@@ -177,7 +171,7 @@ test('copying gives the whole link, and we don’t say “Copied” when it didn
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await startReading(page)
   await seeResult(page)
-  await page.getByRole('button', { name: 'Next, as it is' }).click()
+  await page.getByRole('button', { name: 'Next, without a note' }).click()
   const link = await getLink(page)
   await page.getByRole('button', { name: 'Copy link' }).click()
   await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
@@ -205,6 +199,33 @@ test('a link with a missing or a changed end explains itself', async ({ page }) 
   const link = await getLink(page)
   await page.goto(link.replace(/[^.]+$/, (key) => `${key[0] === 'A' ? 'B' : 'A'}${key.slice(1)}`))
   await expect(problem).toBeVisible()
+})
+
+test('a link with a section missing says so', async ({ page }) => {
+  // Until 31 December 2026 our page could cut sections, and those links still work. Someone who edits the page can do the same.
+  const openWithout = async (cutNames?: string[]) => {
+    await startReading(page)
+    await page.waitForTimeout(1200)
+    await page.getByRole('button', { name: 'Next: Cost' }).click()
+    await page.waitForTimeout(1200)
+    await seeResult(page)
+    await page.getByRole('button', { name: 'Next, without a note' }).click()
+    const { key, sections } = await page.evaluate(() => JSON.parse(localStorage.getItem('dyri.draft')!))
+    await page.route('**/rpc/send_document', async (route) => {
+      const asked = route.request().postDataJSON()
+      const body = await lock(key, asked.id, { title: 'Team plan', note: '', sample: false, sections: sections.slice(0, 2), ...(cutNames && { cutNames }) })
+      await route.continue({ postData: { ...asked, body, kept: [0, 1], seconds: asked.seconds.slice(0, 2) } })
+    }, { times: 1 })
+    await page.goto(await getLink(page))
+    await expect(page.locator('.slip')).toContainText('They cut 1 of 3 sections before sending.')
+    await expect(page.locator('.slip')).toContainText('The other 2 were open long enough to read.')
+    await expect(page.locator('.sections > li')).toHaveCount(2)
+  }
+  await openWithout(['Details'])
+  await expect(page.locator('.cut-names')).toHaveText('Cut before sending:Details')
+  await expectAccessible(page)
+  await openWithout()
+  await expect(page.locator('.cut-names')).toHaveCount(0)
 })
 
 test('whoever gets a document can ask for the next one to be read first', async ({ page }) => {

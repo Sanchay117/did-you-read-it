@@ -5,7 +5,7 @@
  * open and for how long. We don't know if anyone read or understood them.
  */
 import type { LeftIn } from './left-in.ts'
-import { inkFor, readerMinutes, sayEstimate, sayMinutes, sayTime, sayTimeShort, type Ink } from './reading.ts'
+import { inkFor, readerMinutes, sayEstimate, sayTime, sayTimeShort, type Ink } from './reading.ts'
 import type { Section } from './split.ts'
 
 export interface Facts {
@@ -13,8 +13,11 @@ export interface Facts {
   words: number[]
   /** Seconds on each of them, or null when the sender left the time out. */
   seconds: number[] | null
-  /** How many sections were cut before sending. */
-  cut: number
+  /**
+   * How many sections are missing from the link. Our own page sends them all. Until 31 December 2026
+   * it could cut some, and someone who edits the page still can, so the reader is always told.
+   */
+  cut?: number
 }
 
 export interface SlipText {
@@ -58,17 +61,15 @@ function sayRest(inks: Ink[]): string {
 }
 
 /** The words on the yellow slip. The sender reads "You", the reader reads "They", and the facts are the same. */
-export function slipFor({ words, seconds, cut }: Facts, by: 'You' | 'They'): SlipText {
+export function slipFor({ words, seconds, cut = 0 }: Facts, by: 'You' | 'They'): SlipText {
   const inks = seconds && inksOf(words, seconds)
-  const cutText = `${by} cut ${cut} of ${words.length + cut} sections`
   return {
     spent: seconds
       ? together(`${by} spent ${sayTime(sum(seconds))} on\u00a0this.`)
       : by === 'You' ? 'No time will be shown.' : 'No time is shown here.',
     takes: together(`It will take ${by === 'You' ? 'them' : 'you'} ${sayEstimate(sum(words))}.`),
     small: [
-      // The sender should know that a name goes along before they press send. It can say a lot, like "Layoffs".
-      cut ? (by === 'You' ? `${cutText}. They will see only ${cut === 1 ? 'its name' : 'the names'}.` : `${cutText} before sending.`) : '',
+      cut ? `${by} cut ${cut} of ${words.length + cut} sections before sending.` : '',
       inks ? (cut ? sayRest(inks) : sayOpened(inks)) : '',
     ].filter(Boolean).map(together),
   }
@@ -83,40 +84,21 @@ export function sideFor(seconds: number, words: number, yet = false): string {
 }
 
 /**
- * The minutes that cutting saves. People see the time before and after, so 22 and 2 have to make 20.
- * "Less than a minute" counts as one. Something is still left to read, so we never say that all 5 of 5 are saved.
+ * The reader can hide every section that wasn't open long enough. This says what is left then.
+ * Null when that wouldn't save them a minute. "Less than a minute" counts as one, because something is still left to read.
  */
-function minutesSaved(before: number, after: number): number {
-  return Math.max(0, readerMinutes(before) - Math.max(1, readerMinutes(after)))
-}
-
-/** What is left without the sections nobody spent enough time on, before anyone presses "Cut what I didn't read". */
-export function cutFor(words: number[], seconds: number[]) {
-  const inks = inksOf(words, seconds)
-  const kept = inks.flatMap((ink, i) => (ink === 'enough' ? [i] : []))
-  const saved = minutesSaved(sum(words), sum(kept.map((i) => words[i]!)))
-  return {
-    kept,
-    cut: words.length - kept.length,
-    never: inks.filter((ink) => ink === 'never').length,
-    brief: inks.filter((ink) => ink === 'brief').length,
-    saved,
-    saves: together(`Saves them ${sayMinutes(saved)}.`),
-  }
-}
-
-/** The same for the reader, who can hide those sections. Null when that wouldn't save them a minute. */
 export function skipFor(words: number[], seconds: number[]) {
-  const { kept, cut, saved } = cutFor(words, seconds)
-  if (!kept.length || !cut || !saved) return null
-  const left = sayEstimate(sum(kept.map((i) => words[i]!)))
+  const kept = inksOf(words, seconds).flatMap((ink, i) => (ink === 'enough' ? [i] : []))
+  const hidden = words.length - kept.length
+  const [all, rest] = [sum(words), sum(kept.map((i) => words[i]!))]
+  if (!kept.length || readerMinutes(all) <= Math.max(1, readerMinutes(rest))) return null
   return {
     kept,
-    takes: together(`It will take you ${left}.`),
-    leaves: together(`${count(kept.length, 'section')}, ${left} instead of ${readerMinutes(sum(words))}.`),
+    takes: together(`It will take you ${sayEstimate(rest)}.`),
+    leaves: together(`${count(kept.length, 'section')}, ${sayEstimate(rest)} instead of ${readerMinutes(all)}.`),
     // The button says "what they read". This says what we know.
     shows: together(`${kept.length === 1 ? 'This one was' : `These ${kept.length} were`} open long enough to read. ${
-      cut === 1 ? 'The other one is' : `The other ${cut} are`} hidden.`),
+      hidden === 1 ? 'The other one is' : `The other ${hidden} are`} hidden.`),
   }
 }
 
@@ -154,8 +136,6 @@ export const sayPlace = ({ section, more }: LeftIn, sections: Section[]) =>
 
 /** So short that asking someone else to read it first would take longer than reading it. */
 export const isShort = (words: number) => readerMinutes(words) <= 2
-/** From this many minutes on we ask for something shorter. For less, that would be rude. */
-const LONG = 10
 
 /** As many as someone wants to read in a chat, and as long. */
 const IN_A_REPLY = 3
@@ -164,10 +144,8 @@ const LONGEST_QUOTE = 60
 /** A polite reply to whoever sent it, to paste in a chat or an email. Empty when it is short and nothing looks wrong: then just read it. */
 export function replyFor(words: number, left: LeftIn[], sections: Section[], link: string): string {
   const takes = `It would take me ${sayEstimate(words)} to read.`
-  const isLong = readerMinutes(words) >= LONG
   if (!left.length) {
-    if (isShort(words)) return ''
-    return `Thanks for sending this. ${takes} Could you read it here first, ${isLong ? 'and cut what I don’t need' : 'so I know which parts to focus on'}? ${link}`
+    return isShort(words) ? '' : `Thanks for sending this. ${takes} Could you read it here first, so I know which parts to focus on? ${link}`
   }
   const more = left.length - IN_A_REPLY
   // Only what we found, without the words around it. They know their own document, or they can search for it.
@@ -179,6 +157,6 @@ export function replyFor(words: number, left: LeftIn[], sections: Section[], lin
     `Thanks for sending this. Before I read it, could you go through it once more? ${
       left.length === 1 ? 'This looks like it was left in by mistake:' : 'These look like they were left in by mistake:'}`,
     [...quotes, ...(more > 0 ? [`- and ${more} more`] : [])].join('\n'),
-    ...(isShort(words) ? [] : [`${takes} If you read it here first, ${isLong ? 'you can also cut what I don’t need' : 'I’ll also know which parts to focus on'}: ${link}`]),
+    ...(isShort(words) ? [] : [`${takes} If you read it here first, I’ll also know which parts to focus on: ${link}`]),
   ].join('\n\n')
 }

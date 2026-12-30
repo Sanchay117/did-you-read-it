@@ -68,7 +68,7 @@ test('something long with nothing wrong: ask them to read it first', async ({ pa
   await page.goto('/#check')
   await box(page).fill(`# Plan\n\n${Array.from({ length: 9 }, (_, i) => `## Part ${i + 1}\n\n${'We looked at every detail of it. '.repeat(40)}`).join('\n\n')}`)
   await expect(page.locator('.slip')).toContainText('We found nothing left in by mistake.')
-  await expect(reply(page)).toHaveValue(/^Thanks for sending this\. It would take me about \d+ minutes to read\. Could you read it here first, and cut what I don’t need\? http\S+$/)
+  await expect(reply(page)).toHaveValue(/^Thanks for sending this\. It would take me about \d+ minutes to read\. Could you read it here first, so I know which parts to focus on\? http\S+$/)
 })
 
 test('it takes a PDF too, and the sample', async ({ page }) => {
