@@ -2,9 +2,10 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { sayAsked } from '../ask.ts'
-import { hasChangeInside, linesIn, readChange, type CodeExtra } from '../change.ts'
+import { hasChangeInside, linesIn, readChange } from '../change.ts'
 import type { Draft, SentItem } from '../draft.ts'
 import { EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE } from '../example.ts'
+import { isPdf, KINDS, loadReader, readFile } from '../file.ts'
 import { readFormatted } from '../paste.ts'
 import { sayEstimate } from '../reading.ts'
 import { MOST_CHARACTERS, splitDocument, wordsIn, type SplitDocument } from '../split.ts'
@@ -25,13 +26,25 @@ interface HomeProps {
   askedBy: string | null
   /** Set when the visitor asked for one of our samples. */
   withSample: Sample | null
-  onStart(document: SplitDocument, sample: boolean, code?: CodeExtra): void
+  onStart(document: SplitDocument, sample: boolean, more?: Pick<Draft, 'pdf' | 'code'>): void
   onAsk(): void
   onContinue(): void
   onThrowAway(): void
   onDeleted(item: SentItem): void
 }
 
+/** Where the text in the box came from, when nobody typed it. */
+interface Origin {
+  /** As it was. The box changes how lines end, and code must stay what it was. */
+  text: string
+  /** True when we put it there: our sample, or the text of a file. False when they pasted it. */
+  ours: boolean
+  sample?: boolean
+  pdf?: boolean
+  note?: string
+}
+
+const inBox = (words: string) => words.replace(/\r\n?/g, '\n')
 const inWords = (n: number) => n.toLocaleString('en')
 
 /** In a terminal, git shows one screen at a time, and copying that loses the rest. On a Mac this copies all of it. */
@@ -41,28 +54,58 @@ const COPY_CHANGE = /^Mac/.test(navigator.platform)
 
 export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onContinue, onThrowAway, onDeleted }: HomeProps) {
   const [text, setText] = useState('')
-  const [sample, setSample] = useState('')
-  /** What was on the clipboard. The box changes how lines end, and code must stay what it was. */
-  const [pasted, setPasted] = useState('')
+  const [origin, setOrigin] = useState<Origin | null>(null)
   const [asDocument, setAsDocument] = useState(false)
+  /** What is going on with a file: we are reading it, or something is wrong with it. */
+  const [file, setFile] = useState<{ reading: boolean; trouble?: string }>({ reading: false })
+  const [over, setOver] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
   const start = useRef<HTMLButtonElement>(null)
+  const picker = useRef<HTMLInputElement>(null)
+  const actions = useRef<HTMLDivElement>(null)
+  const filled = useRef(false)
 
-  const change = useMemo(() => readChange(pasted.replace(/\r\n?/g, '\n') === text ? pasted : text), [text, pasted])
+  const untouched = origin !== null && text === inBox(origin.text)
+  const raw = untouched ? origin.text : text
+  const change = useMemo(() => readChange(raw), [raw])
   const code = asDocument ? null : change
   const document_ = useMemo(() => (code ? null : splitDocument(text.slice(0, MOST_CHARACTERS))), [text, !code])
   const tooLong = !code && text.length > MOST_CHARACTERS
-  const isSample = sample !== '' && text === sample
+  const isSample = untouched && Boolean(origin.sample)
   /** How to get a code change: as long as there is nothing in the box, or something is wrong with it. */
   const showWays = !text || (code !== null && 'trouble' in code)
 
-  const loadSample = async (kind: Sample) => {
-    const { default: words } = await SAMPLES[kind]()
-    setSample(words)
+  const write = (words: string) => {
     setText(words)
+    setFile({ reading: false })
+    // Once the box has been empty, what comes next is their own.
+    if (!words) setOrigin(null)
+  }
+
+  const fill = (from: Omit<Origin, 'ours'>) => {
+    filled.current = true
+    setOrigin({ ...from, ours: true })
     setAsDocument(false)
+    setText(inBox(from.text))
+    setFile({ reading: false })
     box.current?.closest('section')?.scrollIntoView({ block: 'start' })
     start.current?.focus({ preventScroll: true })
+  }
+
+  const loadSample = async (kind: Sample) => {
+    const { default: words } = await SAMPLES[kind]()
+    fill({ text: words, sample: true })
+  }
+
+  const takeFile = async (chosen: File) => {
+    if (file.reading) return
+    const words = box.current?.value
+    const ours = origin?.ours && words === inBox(origin.text)
+    if (words && !ours) return setFile({ reading: false, trouble: 'There is already text in the box. Clear it first, then add your file.' })
+    setFile({ reading: true })
+    const read = await readFile(chosen)
+    if ('trouble' in read) setFile({ reading: false, trouble: read.trouble })
+    else fill(read)
   }
 
   useEffect(() => {
@@ -70,37 +113,59 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
     if (withSample) void loadSample(withSample)
   }, [withSample])
 
-  // A long text fills the box, and what comes next can be below the screen. Then a paste looks like nothing happened.
-  const justPasted = useRef(false)
-  const actions = useRef<HTMLDivElement>(null)
+  // A file can be dropped anywhere on the page. Otherwise the browser would leave us and open it.
+  const takeDropped = useRef(takeFile)
+  takeDropped.current = takeFile
   useEffect(() => {
-    if (justPasted.current) actions.current?.scrollIntoView({ block: 'nearest' })
-    justPasted.current = false
+    const drag = (event: DragEvent) => {
+      if (!event.dataTransfer?.types.includes('Files')) return
+      event.preventDefault()
+      setOver(event.type === 'dragover')
+      const dropped = event.dataTransfer.files[0]
+      if (event.type === 'drop' && dropped) void takeDropped.current(dropped)
+    }
+    const leave = (event: DragEvent) => { if (!event.relatedTarget) setOver(false) }
+    addEventListener('dragover', drag)
+    addEventListener('drop', drag)
+    addEventListener('dragleave', leave)
+    return () => {
+      removeEventListener('dragover', drag)
+      removeEventListener('drop', drag)
+      removeEventListener('dragleave', leave)
+    }
+  }, [])
+
+  // A long text fills the box, and what comes next can be below the screen. Then a paste looks like nothing happened.
+  useEffect(() => {
+    if (filled.current) actions.current?.scrollIntoView({ block: 'nearest' })
+    filled.current = false
   }, [text])
 
   const paste = (event: ClipboardEvent) => {
-    justPasted.current = true
     const area = box.current
+    if (!area || file.reading) return
+    const copied = [...event.clipboardData?.files ?? []].find(isPdf)
+    if (copied) {
+      event.preventDefault()
+      return void takeFile(copied)
+    }
+    filled.current = true
     const plain = event.clipboardData?.getData('text/plain') ?? ''
-    if (!area) return
     if (area.selectionStart === 0 && area.selectionEnd === area.value.length) {
-      setPasted(plain)
+      setOrigin({ text: plain, ours: false })
       setAsDocument(false)
     }
     const formatted = readChange(plain) ? null : readFormatted(event.clipboardData?.getData('text/html') ?? '', plain)
     if (formatted === null) return
     event.preventDefault()
     area.setRangeText(formatted, area.selectionStart, area.selectionEnd, 'end')
-    setText(area.value)
-  }
-  const clear = () => {
-    setText('')
-    setAsDocument(false)
-    box.current?.focus()
+    write(area.value)
   }
 
   /** What we make of the text so far, and how to start with it when that is possible. */
   const [summary, begin] = ((): [ComponentChildren, (() => void)?] => {
+    if (file.reading) return ['Reading your file…']
+    if (file.trouble) return [<strong>{file.trouble}</strong>]
     if (code && 'trouble' in code) return [<strong><Words text={sayTrouble(code)} /></strong>]
     if (code) {
       const { title, sections, aside } = code
@@ -111,7 +176,7 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
           {aside.length > 0 && ` ${sayNotCounted(aside.length)}: ${sayAside(aside)}.`}
           {!isSample && <span class="help"><Words text="Is a new file missing? Git leaves it out until you run `git add`." /></span>}
         </>,
-        () => onStart({ title, sections }, isSample, { aside, tell: false }),
+        () => onStart({ title, sections }, isSample, { code: { aside, tell: false } }),
       ]
     }
     if (tooLong) return [<strong>That is {inWords(text.length)} characters. We take up to {inWords(MOST_CHARACTERS)}, about 40 pages. Send it in parts.</strong>]
@@ -122,8 +187,9 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
         {document_.sections.length === 1 ? '1 section' : `${document_.sections.length} sections`}
         , {sayEstimate(sum(document_.sections.map(wordsIn)))} to read.
         {!change && hasChangeInside(text) && <span class="help">Most of this looks like a code change. To go through it file by file, paste only the change.</span>}
+        {origin?.note && <span class="help">{origin.note}</span>}
       </>,
-      () => onStart(document_, isSample),
+      () => onStart(document_, isSample, origin?.pdf ? { pdf: true } : {}),
     ]
   })()
 
@@ -181,14 +247,18 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
           </p>
           <textarea
             ref={box}
-            class={code ? 'is-code' : ''}
+            class={[code && 'is-code', over && 'over'].filter(Boolean).join(' ')}
             aria-labelledby="paste-title"
-            aria-describedby={showWays ? 'paste-help paste-code paste-summary' : 'paste-help paste-summary'}
+            aria-describedby={`paste-help paste-lock ${showWays ? 'paste-code ' : ''}paste-summary`}
             spellcheck={false}
+            readOnly={file.reading}
             value={text}
-            onInput={(event) => setText(event.currentTarget.value)}
+            onInput={(event) => write(event.currentTarget.value)}
             onPaste={paste}
           />
+          <p class="help" id="paste-lock">
+            Your text is locked in this browser before it’s sent. The key is only in your link, so we can’t read it.
+          </p>
           {showWays && (
             <p class="help" id="paste-code">
               <Words text={`For a code change, ${COPY_CHANGE}. Or put \`.diff\` right after the number in a GitHub pull request’s link, and copy that whole page.`} />
@@ -196,14 +266,32 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
           )}
           <div class="actions" ref={actions}>
             <p id="paste-summary" role="status">{summary}</p>
-            {!text && <button type="button" class="quiet" onClick={() => loadSample('document')}>Use our sample</button>}
+            {!text && !file.reading && (
+              <>
+                <button type="button" class="quiet" onClick={() => { void loadReader().catch(() => {}); picker.current?.click() }}>Choose a PDF</button>
+                <button type="button" class="quiet" onClick={() => void loadSample('document')}>Use our sample</button>
+              </>
+            )}
+            <input
+              ref={picker}
+              type="file"
+              accept={KINDS}
+              hidden
+              onChange={(event) => {
+                const chosen = event.currentTarget.files?.[0]
+                // So the same file can be chosen again.
+                event.currentTarget.value = ''
+                if (chosen) void takeFile(chosen)
+              }}
+            />
             {change && (
-              <button type="button" class="quiet" onClick={() => setAsDocument(!asDocument)}>
+              <button key="kind" type="button" class="quiet" onClick={() => setAsDocument(!asDocument)}>
                 {asDocument ? 'Treat it as a code change' : 'Treat it as a document'}
               </button>
             )}
-            {text && <button type="button" class="quiet" onClick={clear}>Clear</button>}
+            {text && <button key="clear" type="button" class="quiet" onClick={() => { write(''); box.current?.focus() }}>Clear</button>}
             <button
+              key="start"
               ref={start}
               type="button"
               class="button"

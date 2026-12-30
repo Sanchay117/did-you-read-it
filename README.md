@@ -12,7 +12,7 @@ It is for the team lead who gets long plans, reports and tickets from coworkers 
 
 **If you send one,** there are four steps:
 
-1. **Paste.** Your text is split into sections. No account needed.
+1. **Paste your document, or choose a PDF.** It is split into sections. No account needed.
 2. **Read.** The page notes which section is open and for how long. The clock stops when you switch tabs, or when nothing moves for a while.
 3. **See your own result first.** Nobody else can. One button, "Cut what I didn't read", drops the sections you never gave time to, and tells you how many minutes that saves your reader. They see only the names of what you cut.
 4. **Send.** You get a link. Your reader sees the time, the faded sections and the document.
@@ -68,6 +68,8 @@ What is different for code:
 
 The text is locked in the sender's browser, and so are the names of files. The key is the last part of the link, after the `#`, which browsers never send to a server. So we store text we can't read, plus the seconds per section, the fingerprints and two times: reading started, and sent. There are no names, no emails and no accounts. If someone asked you to read it here, their name is after the `#` too, so we never see it. The sender can delete it all from the browser they sent it from.
 
+A PDF is read in the sender's browser too. The file never leaves it, only the locked text does.
+
 If you start reading and never send, the text never leaves your browser. We keep only the fingerprints and the time you started.
 
 ## What it can't do
@@ -77,7 +79,8 @@ If you start reading and never send, the text never leaves your browser. We keep
 - Someone who edits the page's code can move time between sections, or rename the ones they cut. They still can't claim more in total than really passed since they started, plus those 10 seconds. The reader is told that too.
 - Someone can start over and send a better read. Each link shows one read, and we can't tell if there was another one before it.
 - If you read it on paper or in another app, we don't know. Say so in your one line, or leave the time out.
-- A document can have up to 100,000 characters, and no pictures.
+- A document can have up to 100,000 characters. From a PDF it takes the words, the headings, the lists and the tables, but no pictures or charts. The sender and the reader are both told.
+- It can't read a scan, or a PDF with a password. In a PDF that doesn't say what its headings are, we go by how they look, and that can be wrong. The sender sees the text first and can fix it.
 - The reader's minutes are an estimate, at 238 words a minute. People reading in a second language are often slower.
 - Anyone who has the link can open the document.
 - Asking is only asking. We can't tell you if someone opened your link, or make them use it, and anyone can type any name into one.
@@ -104,7 +107,7 @@ npm run local          # the database and the site, at http://localhost:5173
 Tests:
 
 ```bash
-npm test               # splitting, code changes, the clock, the lock, every sentence we show
+npm test               # splitting, PDFs, code changes, the clock, the lock, every sentence we show
 npm run test:rules     # tries to break the database rules
 npm run test:browser   # the whole thing in Chrome: laptop, phone, keyboard, accessibility
 ```
@@ -124,6 +127,8 @@ On Amplify's free plan it costs nothing to run. A database that nobody uses for 
 | | |
 |---|---|
 | `src/split.ts` | Turns pasted text into sections |
+| `src/file.ts` | Takes a file, and says what is missing or wrong |
+| `src/pdf.ts`, `src/pages.ts`, `src/tables.ts` | Turn a PDF back into text with headings, lists and tables |
 | `src/change.ts` | Reads a code change, one section per file |
 | `src/hidden.ts` | Finds the characters in code that you can't see |
 | `src/clock.ts` | Counts reading time |
@@ -138,6 +143,7 @@ On Amplify's free plan it costs nothing to run. A database that nobody uses for 
 
 - Built with the [AWS Amplify skill](https://github.com/aws/agent-toolkit-for-aws) for coding agents.
 - "Edit Wear and Read Wear" (Hill, Hollan, Wroblewski and McCandless, 1992) showed where people had spent time in a document, 34 years ago. We turned it round, so the sender's own reading goes to the reader.
+- PDFs are opened by [pdf.js](https://github.com/mozilla/pdf.js), Mozilla's PDF reader, under the [Apache License 2.0](public/pdf-reader-licence.txt).
 - The font is [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), under the [Open Font License](public/font-licence.txt).
 
 MIT licence.

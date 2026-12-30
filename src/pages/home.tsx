@@ -5,7 +5,6 @@ import { readAskPart } from '../ask.ts'
 import {
   loadDraft, loadSent, newDraft, noteStart, saveDraft, saveSent, type Draft, type SentItem,
 } from '../draft.ts'
-import type { CodeExtra } from '../change.ts'
 import type { SplitDocument } from '../split.ts'
 import { Ask } from '../ui/Ask.tsx'
 import { Home } from '../ui/Home.tsx'
@@ -74,8 +73,8 @@ function App() {
   }, [])
 
   const askedBy = readAskPart(step)
-  const start = (document: SplitDocument, sample: boolean, code?: CodeExtra) => {
-    replaceDraft({ ...newDraft(document, sample, code), ...(askedBy && { askedBy }) })
+  const start = (document: SplitDocument, sample: boolean, more?: Pick<Draft, 'pdf' | 'code'>) => {
+    replaceDraft({ ...newDraft(document, sample, more), ...(askedBy && { askedBy }) })
     void tellServer()
     go('read')
   }

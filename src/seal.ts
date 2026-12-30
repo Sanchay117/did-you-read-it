@@ -19,6 +19,8 @@ export interface SealedDocument {
   cutNames?: string[]
   /** Only there when it is a code change. */
   code?: CodeExtra
+  /** Only there when the text came out of a PDF, so the reader knows that its pictures are missing. */
+  pdf?: true
 }
 
 const utf8 = new TextEncoder()
@@ -72,13 +74,14 @@ export async function unlock(key: string, id: string, body: string): Promise<Sea
   const lockKey = await crypto.subtle.importKey('raw', await derive(key, 'text'), 'AES-GCM', false, ['decrypt'])
   const all = fromText(body)
   const plain = await crypto.subtle.decrypt(lockFor(id, all.slice(0, 12)), lockKey, all.slice(12))
-  const { title, note, sample, sections, cutNames, code } = JSON.parse(new TextDecoder().decode(plain))
+  const { title, note, sample, sections, cutNames, code, pdf } = JSON.parse(new TextDecoder().decode(plain))
   // The list was made in someone else's browser, so we make sure that we can show it.
   const named = Array.isArray(cutNames) && cutNames.every((name) => typeof name === 'string')
   return {
     title, note, sample, sections,
     ...(named && { cutNames }),
     ...(code && { code: { aside: checkAside(code.aside), tell: code.tell === true } }),
+    ...(pdf === true && { pdf }),
   }
 }
 

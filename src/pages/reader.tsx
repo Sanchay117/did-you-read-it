@@ -53,9 +53,10 @@ const PROBLEM = {
   unreachable: ['We couldn’t reach our server.', 'What they sent is still there. Try again in a moment.'],
 } as const
 
-function labelFor({ sameText, sample, code }: Opened): string | undefined {
+function labelFor({ sameText, sample, code, pdf }: Opened): string | undefined {
   if (!sameText) return `This ${code ? 'code' : 'text'} is not the one they opened at the start, so we don’t show a time.`
   if (sample) return code ? 'This is our sample, a real change to this app.' : 'This is our sample document, not a real plan.'
+  if (pdf) return 'These are the words of a PDF, without its pictures and charts.'
 }
 
 function Reader() {

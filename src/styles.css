@@ -257,6 +257,8 @@ mark { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; 
 }
 .paste .is-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 16px; } /* iPhones zoom in on anything smaller */
 .paste code { font: 0.92em ui-monospace, Menlo, Consolas, monospace; background: #f1f4f5; padding: 1px 5px; border-radius: 3px; }
+/* A file is being held over the page. */
+.paste textarea.over { background: #fff7d1; border-color: var(--ink); }
 .paste > .help { margin-top: 8px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 14px; scroll-margin-bottom: 24px; }
 .actions > p { flex: 1 1 100%; }
