@@ -138,7 +138,7 @@ test('the time can be left out, and then no number is shown to anyone', async ({
 test('nothing opened long enough: we send you back to reading, not an empty document', async ({ page }) => {
   await startReading(page, PLAN.replace('We lose two hours a week to a slow report.', 'word '.repeat(300)))
   await seeResult(page)
-  await expect(page.getByText('No section was open long enough to keep')).toBeVisible()
+  await expect(page.getByText('You can cut what you didn’t read. Here, that would leave nothing.')).toBeVisible()
   await page.getByRole('button', { name: 'Keep reading' }).click()
   await expect(page.getByRole('timer')).toBeVisible()
 })

@@ -100,7 +100,7 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
                 ) : (
                   <>
                     <button type="button" class="button wide-button" onClick={onBack}>Keep reading</button>
-                    <p>No section was open long enough to keep, so there is nothing to cut down to.</p>
+                    <p>You can cut what you didn’t read. Here, that would leave nothing.</p>
                     <button type="button" class="quiet" onClick={() => setDeciding(false)}>Next: get the link</button>
                   </>
                 )}
