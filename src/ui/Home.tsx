@@ -130,13 +130,15 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
       return void takeFile(copied)
     }
     filled.current = true
+    const plain = event.clipboardData?.getData('text/plain') ?? ''
+    // They opened a link that we couldn't, and this is what was behind it. So it takes the link's place.
+    const instead = plain !== '' && isLink(area.value)
+    if (instead) area.select()
     if (area.selectionStart === 0 && area.selectionEnd === area.value.length) setOrigin(null)
-    const formatted = readFormatted(
-      event.clipboardData?.getData('text/html') ?? '', event.clipboardData?.getData('text/plain') ?? '',
-    )
-    if (formatted === null) return
+    const formatted = readFormatted(event.clipboardData?.getData('text/html') ?? '', plain)
+    if (formatted === null && !instead) return
     event.preventDefault()
-    area.setRangeText(formatted, area.selectionStart, area.selectionEnd, 'end')
+    area.setRangeText(formatted ?? plain, area.selectionStart, area.selectionEnd, 'end')
     change(area.value)
   }
 
