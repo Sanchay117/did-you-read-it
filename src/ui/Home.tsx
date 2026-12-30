@@ -19,6 +19,8 @@ interface HomeProps {
   /** True when the visitor asked for our sample document. */
   withSample: boolean
   onStart(document: SplitDocument, sample: boolean, pdf: boolean): void
+  /** Set when they just sent one and want to send another. They know what this is, so they go straight to the box. */
+  toBox: boolean
   onAsk(): void
   onContinue(): void
   onThrowAway(): void
@@ -39,7 +41,7 @@ const inBox = (words: string) => words.replace(/\r\n?/g, '\n')
 const isLink = (words: string) => /^\s*https?:\/\/\S+\s*$/i.test(words)
 const inWords = (n: number) => n.toLocaleString('en')
 
-export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onContinue, onThrowAway, onDeleted }: HomeProps) {
+export function Home({ draft, sent, askedBy, withSample, toBox, onStart, onAsk, onContinue, onThrowAway, onDeleted }: HomeProps) {
   const [text, setText] = useState('')
   const [origin, setOrigin] = useState<Origin | null>(null)
   /** What is going on with a file: we are reading it, or something is wrong with it. */
@@ -92,6 +94,12 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
     document.title = 'Did you read it?'
     if (withSample) void loadSample()
   }, [withSample])
+
+  useEffect(() => {
+    if (!toBox) return
+    box.current?.closest('section')?.scrollIntoView({ block: 'start' })
+    box.current?.focus({ preventScroll: true })
+  }, [toBox])
 
   // A file can be dropped anywhere on the page. Otherwise the browser would leave us and open it.
   const takeDropped = useRef(takeFile)

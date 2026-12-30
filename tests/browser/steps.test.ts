@@ -180,6 +180,9 @@ test('copying gives the whole link, and we don’t say “Copied” when it didn
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link)
 
   await page.getByRole('button', { name: 'Send another document' }).click()
+  // Straight to the box. The top of the page is for people who are new here.
+  await expect(page.getByRole('textbox', { name: 'Paste your document' })).toBeFocused()
+  await expect(page.getByRole('textbox', { name: 'Paste your document' })).toBeInViewport({ ratio: 1 })
   // The same document can be sent twice, so the list says the time too.
   await expect(page.locator('.sent-list .help')).toHaveText(/\d[:.]\d\d/)
   await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('refused')) })
