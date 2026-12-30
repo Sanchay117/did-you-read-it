@@ -31,6 +31,15 @@ const sayWhen = ({ opened, sent }: { opened: string; sent: string }, what: strin
   `Our server noted when they opened the ${what} (${clock.format(new Date(opened))}) and when they sent it (${clock.format(new Date(sent))}). The total can’t be longer than that, plus 10 seconds for a slow connection. The time for each ${each} comes from their own browser, and our server can’t check it.`
 
 const Study = () => <a href={STUDY} target="_blank" rel="noreferrer">a 2019 study of reading speed</a>
+const AFTER_SENDING = 'After sending, nobody can change the result, and that includes the sender. They can start over and send you a new link, and we can’t tell you if they did.'
+
+/** One press away, so the page stays short on a phone. */
+const HowWeMeasure = ({ children }: { children: ComponentChildren }) => (
+  <details class="more">
+    <summary>How we measure, and what we can’t check</summary>
+    <ul class="facts">{children}</ul>
+  </details>
+)
 
 export function DocumentView({ title, sections, seconds, cut, cutNames = [], note, code, times, label, children }: DocumentViewProps) {
   const isCode = code !== undefined
@@ -89,18 +98,22 @@ export function DocumentView({ title, sections, seconds, cut, cutNames = [], not
         <section class="about" aria-labelledby="about-title">
           <h2 id="about-title">What this can and can’t tell you</h2>
           {isCode ? <AboutCode timed={seconds !== null} times={times} /> : seconds ? (
-            <ul class="facts">
-              <li>Time on a page doesn’t prove that anyone understood it. We only know which sections were open on their screen, and for how long.</li>
-              <li>The clock ran only while a section was open in front of them. It stopped when they left the tab, or when nothing moved for a while.</li>
-              {times && <li>{sayWhen(times, 'document', cutNames.length ? 'section, and what the cut ones are called,' : 'section')}</li>}
-              <li>
-                Fast readers aren’t marked down. A section counts as open long enough at anything slower than {SCANNING_SPEED} words
-                a minute, the speed of scanning a page for one word. Your own time uses the average, {AVERAGE_SPEED} words a minute.
-                Both come from <Study />.
-              </li>
-              <li>After sending, nobody can change the result, and that includes the sender. They can start over and send you a new link, and we can’t tell you if they did.</li>
-              <li>Nobody is timing you.</li>
-            </ul>
+            <>
+              <ul class="facts">
+                <li>Time on a page doesn’t prove that anyone understood it. We only know which sections were open on their screen, and for how long.</li>
+                <li>The clock ran only while a section was open in front of them. It stopped when they left the tab, or when nothing moved for a while.</li>
+                <li>{AFTER_SENDING}</li>
+                <li>Nobody is timing you.</li>
+              </ul>
+              <HowWeMeasure>
+                {times && <li>{sayWhen(times, 'document', cutNames.length ? 'section, and what the cut ones are called,' : 'section')}</li>}
+                <li>
+                  Fast readers aren’t marked down. A section counts as open long enough at anything slower than {SCANNING_SPEED} words
+                  a minute, the speed of scanning a page for one word. Your own time uses the average, {AVERAGE_SPEED} words a minute.
+                  Both come from <Study />.
+                </li>
+              </HowWeMeasure>
+            </>
           ) : (
             <ul class="facts">
               <li>Any sender can leave the time out. Some people can’t be timed fairly, for example when they read on paper or listen to the text. No time doesn’t mean no reading.</li>
@@ -108,6 +121,7 @@ export function DocumentView({ title, sections, seconds, cut, cutNames = [], not
               <li>Nobody is timing you.</li>
             </ul>
           )}
+          {times && !isCode && <p class="ask-too">Do you get documents like this one? <a href="/#ask">Ask someone to read it first</a></p>}
         </section>
       </main>
     </>

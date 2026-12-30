@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { CODE_SECONDS, EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE } from '../src/example.ts'
+import { CODE_SECONDS, EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE, STILL_IN_THERE } from '../src/example.ts'
 import { linesIn, patchOf, readChange, type Aside, type Change, type Why } from '../src/change.ts'
 import {
   between, codeSideFor, codeSlipFor, cutFor, inksOf, noteFor, pasteFor, sayAll, sayAside, sayNote, sayTrouble, sideFor, slipFor, sum,
@@ -25,6 +25,14 @@ describe('the 38-second example is true to our own rules', () => {
     const inks = inksOf(words, seconds)
     expect(inks.filter((ink) => ink === 'enough')).toHaveLength(3)
     expect(inks.filter((ink) => ink === 'never')).toHaveLength(11)
+  })
+
+  test('the lines nobody noticed are really in there, in sections that were never opened', () => {
+    expect(STILL_IN_THERE.length).toBeGreaterThan(1)
+    for (const line of STILL_IN_THERE) {
+      const at = sample.sections.findIndex(({ text }) => text.replaceAll('**', '').includes(line))
+      expect(EXAMPLE_SECTIONS[at], line).toMatchObject({ seconds: 0 })
+    }
   })
 
   test('cutting leaves three sections and saves the reader 20 minutes', () => {
@@ -74,12 +82,31 @@ describe('the example for code is a real change to this app, and only its time i
   })
 })
 
-test('the minutes saved fit the two numbers people see, also when less than a minute is left', () => {
+describe('what cutting saves', () => {
   const saves = (kept: number, cut: number) => plain(cutFor([kept, cut], [999, 0]).saves)
-  expect(saves(476, 4760)).toBe('Saves them about 20 minutes.') // about 22 becomes about 2
-  expect(saves(170, 230)).toBe('Saves them about 1 minute.') // about 2 becomes less than one
-  expect(saves(40, 480)).toBe('Saves them about 2 minutes.') // about 2 becomes a few words
-  expect(saves(170, 100)).toBe('Saves them less than a minute.') // about 1 becomes less than one
+
+  test('fits the two times people see', () => {
+    expect(saves(476, 4760)).toBe('Saves them about 20 minutes.') // about 22 becomes about 2
+    expect(saves(400, 60)).toBe('Saves them less than a minute.') // about 2 stays about 2
+    expect(saves(100, 60)).toBe('Saves them less than a minute.') // less than one stays less than one
+  })
+
+  test('is never all of it, because something is still left to read', () => {
+    expect(saves(117, 1109)).toBe('Saves them about 4 minutes.') // about 5 becomes less than one
+    expect(saves(170, 230)).toBe('Saves them about 1 minute.') // about 2 becomes less than one
+    expect(saves(170, 100)).toBe('Saves them less than a minute.') // about 1 becomes less than one
+  })
+
+  test('adds up at any size', () => {
+    const minutes = (text: string) => Number(/about (\d+) minute/.exec(plain(text))?.[1] ?? 0)
+    const takes = (words: number) => minutes(slipFor({ words: [words], seconds: [999], cut: 0 }, 'You').takes)
+    for (let kept = 10; kept < 3000; kept += 70) {
+      for (let cut = 10; cut < 6000; cut += 130) {
+        const adds = minutes(saves(kept, cut)) + Math.max(1, takes(kept))
+        expect(adds, `${kept} words stay, ${cut} go`).toBe(Math.max(1, takes(kept + cut)))
+      }
+    }
+  })
 })
 
 describe('we only say what we know', () => {

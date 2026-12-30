@@ -30,7 +30,11 @@ test('paste, read, cut, send, open, delete', async ({ page, context }) => {
   await expect(reader.locator('.slip')).toContainText('They cut 1 of 3 sections before sending.')
   await expect(reader.getByText('I wrote this by hand.')).toBeVisible()
   await expect(reader.getByText('Added by the sender. We didn’t measure this.')).toBeVisible()
-  await expect(reader.getByText('The total can’t be longer than that, plus 10 seconds for a slow connection. The time for each section, and what the cut ones are called, comes from their own browser, and our server can’t check it.')).toBeVisible()
+  // The page stays short on a phone. What we measure, and what we can't check, is one press away.
+  const checks = reader.getByText('The total can’t be longer than that, plus 10 seconds for a slow connection. The time for each section, and what the cut ones are called, comes from their own browser, and our server can’t check it.')
+  await expect(checks).toBeHidden()
+  await reader.getByText('How we measure, and what we can’t check').click()
+  await expect(checks).toBeVisible()
   await expect(reader.getByText('They can start over and send you a new link, and we can’t tell you if they did.')).toBeVisible()
   await section(reader, 'Cost').click()
   await expect(reader.getByText('It costs 40 dollars a month.')).toBeVisible()
@@ -138,7 +142,7 @@ test('the time can be left out, and then no number is shown to anyone', async ({
 test('nothing opened long enough: we send you back to reading, not an empty document', async ({ page }) => {
   await startReading(page, PLAN.replace('We lose two hours a week to a slow report.', 'word '.repeat(300)))
   await seeResult(page)
-  await expect(page.getByText('No section was open long enough to keep')).toBeVisible()
+  await expect(page.getByText('You can cut what you didn’t read. Here, that would leave nothing.')).toBeVisible()
   await page.getByRole('button', { name: 'Keep reading' }).click()
   await expect(page.getByRole('timer')).toBeVisible()
 })
@@ -180,6 +184,9 @@ test('copying gives the whole link, and we don’t say “Copied” when it didn
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link)
 
   await page.getByRole('button', { name: 'Send another document' }).click()
+  // Straight to the box. The top of the page is for people who are new here.
+  await expect(page.getByRole('textbox', { name: 'Paste your document' })).toBeFocused()
+  await expect(page.getByRole('textbox', { name: 'Paste your document' })).toBeInViewport({ ratio: 1 })
   // The same document can be sent twice, so the list says the time too.
   await expect(page.locator('.sent-list .help')).toHaveText(/\d[:.]\d\d/)
   await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('refused')) })
@@ -187,7 +194,24 @@ test('copying gives the whole link, and we don’t say “Copied” when it didn
   await expect(page.getByRole('button', { name: 'Couldn’t copy' })).toBeVisible()
 })
 
-test('a link with a missing end explains itself', async ({ page }) => {
+test('a link with a missing or a changed end explains itself', async ({ page }) => {
+  const problem = page.getByRole('heading', { name: 'Part of this link is missing or changed.' })
   await page.goto('/r#abc')
-  await expect(page.getByRole('heading', { name: 'Part of this link is missing.' })).toBeVisible()
+  await expect(problem).toBeVisible()
+
+  await startReading(page)
+  await seeResult(page)
+  await page.getByRole('button', { name: /^Next/ }).click()
+  const link = await getLink(page)
+  await page.goto(link.replace(/[^.]+$/, (key) => `${key[0] === 'A' ? 'B' : 'A'}${key.slice(1)}`))
+  await expect(problem).toBeVisible()
+})
+
+test('whoever gets a document can ask for the next one to be read first', async ({ page }) => {
+  await startReading(page)
+  await seeResult(page)
+  await page.getByRole('button', { name: /^Next/ }).click()
+  await page.goto(await getLink(page))
+  await page.getByRole('link', { name: 'Ask someone to read it first' }).click()
+  await expect(page.getByLabel('Your name, so they know who is asking')).toBeVisible()
 })

@@ -48,7 +48,7 @@ async function open(): Promise<State> {
 }
 
 const PROBLEM = {
-  incomplete: ['Part of this link is missing.', 'The end of the link holds the key to what is behind it. Ask for it again, and copy all of it.'],
+  incomplete: ['Part of this link is missing or changed.', 'The end of the link holds the key to what is behind it. Ask for it again, and copy all of it.'],
   gone: ['There is nothing behind this link.', 'The sender may have deleted it.'],
   unreachable: ['We couldn’t reach our server.', 'What they sent is still there. Try again in a moment.'],
 } as const

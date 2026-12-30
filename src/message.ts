@@ -88,11 +88,10 @@ export function sideFor(seconds: number, words: number, yet = false): string {
 
 /**
  * The minutes that cutting saves. People see the time before and after, so 22 and 2 have to make 20.
- * But "less than a minute" is not a number to subtract, and then we count the words that are gone.
+ * "Less than a minute" counts as one. Something is still left to read, so we never say that all 5 of 5 are saved.
  */
 function minutesSaved(before: number, after: number): number {
-  const gone = readerMinutes(before - after)
-  return gone && readerMinutes(after) ? readerMinutes(before) - readerMinutes(after) : gone
+  return Math.max(0, readerMinutes(before) - Math.max(1, readerMinutes(after)))
 }
 
 /** What "Cut what I didn't read" would do, before anyone presses it. */
