@@ -8,16 +8,16 @@ It is for the team lead who gets long plans, reports and tickets from coworkers 
 
 ## How it works
 
-**If you get the documents,** press "Ask someone to read it first". You type your name and get a link to send. Whoever opens it sees "Priya asked you to read your document here first."
+**If you get the documents,** press "Check a document you got" and paste one. You see how long it will take you, and what looks left in by mistake, like "[Your Name]" or "As of my last update". Then you get a polite reply to send back. If the document is still on its way, press "Ask them to read it first". Whoever opens your link sees "Priya asked you to read your document here first."
 
 **If you send one,** there are four steps:
 
-1. **Paste your document, or choose a PDF.** It is split into sections. No account needed.
+1. **Paste your document, or choose a PDF.** It is split into sections, and you see what looks left in by mistake. No account needed.
 2. **Read.** The page notes which section is open and for how long. The clock stops when you switch tabs, or when nothing moves for a while.
-3. **See your own result first.** Nobody else can. One button, "Cut what I didn't read", drops the sections you never gave time to, and tells you how many minutes that saves your reader. They see only the names of what you cut.
-4. **Send.** You get a link. Your reader sees the time, the faded sections and the document.
+3. **See your own result first.** Nobody else can. One button, "Cut what I didn't read", drops the sections you never gave time to, and tells you how many minutes that saves your reader. They see only the names of what you cut. If it all has to stay in, "Tell them what I didn't open" puts a note on their page instead: "I never opened 11 of these 14 sections. Please check them for me."
+4. **Send.** You get a link. Your reader sees the time, the faded sections and the document. With "Read only what they read", our example takes them 2 minutes instead of 22.
 
-There is no AI in it.
+There is no AI in it. "Left in by mistake?" is a list of patterns, and it runs in your browser. [We tried it](tests/left-in) on documents it had never seen: it found something in all 21 that an AI had just written, and gave three false alarms in 225 papers that people wrote before ChatGPT.
 
 ## Why it needs Amplify's database
 
@@ -41,6 +41,7 @@ A visitor's browser talks straight to the database, so our own code can't be the
 - A section counts as open long enough at anything slower than 650 words a minute. Normal reading is 175 to 300. The study is [Brysbaert, 2019](https://doi.org/10.1016/j.jml.2019.104047) ([free copy](https://osf.io/preprints/psyarxiv/xynwg)).
 - The sender can add one line, like "I wrote this by hand". It is shown as their words, not as something we measured.
 - The sender can leave the time out. The reader then sees "No time is shown here", and no number.
+- Only the sender sees what looks left in by mistake, while they can still fix it. Their reader's page never shows it.
 
 ## What we store
 
@@ -48,7 +49,7 @@ The text is locked in the sender's browser. The key is the last part of the link
 
 A PDF is read in the sender's browser too. The file never leaves it, only the locked text does.
 
-If you start reading and never send, the text never leaves your browser. We keep only the fingerprints and the time you started.
+If you start reading and never send, the text never leaves your browser. We keep only the fingerprints and the time you started. If you only check a document you got, nothing leaves your browser at all.
 
 ## What it can't do
 
@@ -62,6 +63,7 @@ If you start reading and never send, the text never leaves your browser. We keep
 - The reader's minutes are an estimate, at 238 words a minute. People reading in a second language are often slower.
 - Anyone who has the link can open the document.
 - Asking is only asking. We can't tell you if someone opened your link, or make them use it, and anyone can type any name into one.
+- "Left in by mistake?" knows blanks and what chatbots say, in English. It can't find a wrong number or date. Our sample goes live on "30 February", and only a reader notices that.
 - If you clear your browser, you can't delete what you sent.
 
 ## Run it yourself
@@ -76,7 +78,7 @@ npm run local          # the database and the site, at http://localhost:5173
 Tests:
 
 ```bash
-npm test               # splitting, PDFs, the clock, the lock, every sentence we show
+npm test               # splitting, PDFs, what was left in, the clock, the lock, every sentence we show
 npm run test:rules     # tries to break the database rules
 npm run test:browser   # the whole thing in Chrome: laptop, phone, keyboard, accessibility
 ```
@@ -96,6 +98,7 @@ On Amplify's free plan it costs nothing to run. A database that nobody uses for 
 | `src/split.ts` | Turns pasted text into sections |
 | `src/file.ts` | Takes a file, and says what is missing or wrong |
 | `src/pdf.ts`, `src/pages.ts`, `src/tables.ts` | Turn a PDF back into text with headings, lists and tables |
+| `src/left-in.ts` | Finds blanks nobody filled in, and what a chatbot said |
 | `src/clock.ts` | Counts reading time |
 | `src/seal.ts` | Locks the text, makes the fingerprints and the link |
 | `src/message.ts` | Every sentence on the yellow note |
