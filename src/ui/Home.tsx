@@ -6,6 +6,7 @@ import { hasChangeInside, linesIn, readChange } from '../change.ts'
 import type { Draft, SentItem } from '../draft.ts'
 import { EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE } from '../example.ts'
 import { isPdf, KINDS, loadReader, readFile } from '../file.ts'
+import { isLink, loadChange, readLink, type ChangeLink, type Problem } from '../link.ts'
 import { readFormatted } from '../paste.ts'
 import { sayEstimate } from '../reading.ts'
 import { MOST_CHARACTERS, splitDocument, wordsIn, type SplitDocument } from '../split.ts'
@@ -37,17 +38,17 @@ interface HomeProps {
 interface Origin {
   /** As it was. The box changes how lines end, and code must stay what it was. */
   text: string
-  /** True when we put it there: our sample, or the text of a file. False when they pasted it. */
+  /** True when we put it there: our sample, the text of a file, or what was behind a link. False when they pasted it. */
   ours: boolean
   sample?: boolean
   pdf?: boolean
   note?: string
+  /** What a pull request is called. Only there when we opened its link. */
+  title?: string
 }
 
 /** The box ends every line the same way, so we do too. Otherwise a file from Windows looks like something they changed. */
 const inBox = (words: string) => words.replace(/\r\n?/g, '\n')
-/** A link and nothing else. Nobody spends time reading that, and a page like ours isn't allowed to open what is behind it. */
-const isLink = (words: string) => /^\s*https?:\/\/\S+\s*$/i.test(words)
 const inWords = (n: number) => n.toLocaleString('en')
 
 /** In a terminal, git shows one screen at a time, and copying that loses the rest. On a Mac this copies all of it. */
@@ -59,14 +60,17 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
   const [text, setText] = useState('')
   const [origin, setOrigin] = useState<Origin | null>(null)
   const [asDocument, setAsDocument] = useState(false)
-  /** What is going on with a file: we are reading it, or something is wrong with it. */
-  const [file, setFile] = useState<{ reading: boolean; trouble?: string }>({ reading: false })
+  /** What is going on with a file or a link: we are waiting for it, or something is wrong with it. */
+  const [news, setNews] = useState<{ waiting?: string } | Problem>({})
+  const waiting = 'waiting' in news ? news.waiting : undefined
   const [over, setOver] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
   const start = useRef<HTMLButtonElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const actions = useRef<HTMLDivElement>(null)
   const filled = useRef(false)
+  /** Goes up with everything they do, so what we were waiting for doesn't come in after they cleared the box. */
+  const turn = useRef(0)
 
   const untouched = origin !== null && text === inBox(origin.text)
   const raw = untouched ? origin.text : text
@@ -74,14 +78,15 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
   const code = asDocument ? null : change
   const document_ = useMemo(() => (code ? null : splitDocument(text.slice(0, MOST_CHARACTERS))), [text, !code])
   const tooLong = !code && text.length > MOST_CHARACTERS
-  const onlyLink = isLink(text)
+  const link = useMemo(() => readLink(text), [text])
   const isSample = untouched && Boolean(origin.sample)
   /** How to get a code change: as long as there is nothing in the box, or something is wrong with it. */
   const showWays = !text || (code !== null && 'trouble' in code)
 
   const write = (words: string) => {
+    turn.current++
     setText(words)
-    setFile({ reading: false })
+    setNews({})
     // Once the box has been empty, what comes next is their own.
     if (!words) setOrigin(null)
   }
@@ -91,7 +96,7 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
     setOrigin({ ...from, ours: true })
     setAsDocument(false)
     setText(inBox(from.text))
-    setFile({ reading: false })
+    setNews({})
     box.current?.closest('section')?.scrollIntoView({ block: 'start' })
     start.current?.focus({ preventScroll: true })
   }
@@ -101,15 +106,25 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
     fill({ text: words, sample: true })
   }
 
-  const takeFile = async (chosen: File) => {
-    if (file.reading) return
-    const words = box.current?.value
+  const waitFor = async (what: string, work: Promise<Omit<Origin, 'ours'> | Problem>) => {
+    const mine = ++turn.current
+    setNews({ waiting: what })
+    const got = await work
+    if (mine !== turn.current) return
+    if ('trouble' in got) setNews(got)
+    else fill(got)
+  }
+
+  const takeFile = (chosen: File) => {
+    if (waiting) return
+    const words = box.current?.value ?? ''
     const ours = origin?.ours && words === inBox(origin.text)
-    if (words && !ours) return setFile({ reading: false, trouble: 'There is already text in the box. Clear it first, then add your file.' })
-    setFile({ reading: true })
-    const read = await readFile(chosen)
-    if ('trouble' in read) setFile({ reading: false, trouble: read.trouble })
-    else fill({ ...read, text: inBox(read.text) })
+    if (words && !ours && !isLink(words)) return setNews({ trouble: 'There is already text in the box. Clear it first, then add your file.' })
+    void waitFor('Reading your file…', readFile(chosen))
+  }
+
+  const open = ({ from, plain }: ChangeLink) => {
+    if (from) void waitFor(`Getting it from ${from.site}…`, loadChange(from, plain))
   }
 
   useEffect(() => {
@@ -126,7 +141,7 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
       event.preventDefault()
       setOver(event.type === 'dragover')
       const dropped = event.dataTransfer.files[0]
-      if (event.type === 'drop' && dropped) void takeDropped.current(dropped)
+      if (event.type === 'drop' && dropped) takeDropped.current(dropped)
     }
     const leave = (event: DragEvent) => { if (!event.relatedTarget) setOver(false) }
     addEventListener('dragover', drag)
@@ -147,11 +162,11 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
 
   const paste = (event: ClipboardEvent) => {
     const area = box.current
-    if (!area || file.reading) return
+    if (!area || waiting) return
     const copied = [...event.clipboardData?.files ?? []].find(isPdf)
     if (copied) {
       event.preventDefault()
-      return void takeFile(copied)
+      return takeFile(copied)
     }
     filled.current = true
     const plain = event.clipboardData?.getData('text/plain') ?? ''
@@ -161,6 +176,12 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
     if (area.selectionStart === 0 && area.selectionEnd === area.value.length) {
       setOrigin({ text: plain, ours: false })
       setAsDocument(false)
+      const pasted = readLink(plain)
+      if (pasted?.from) {
+        event.preventDefault()
+        write(plain.trim())
+        return open(pasted)
+      }
     }
     const formatted = readChange(plain) ? null : readFormatted(event.clipboardData?.getData('text/html') ?? '', plain)
     if (formatted === null && !instead) return
@@ -169,25 +190,40 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
     write(area.value)
   }
 
+  /** When we can't open a link but they can: how to get the text here. The box waits for it, so they can paste right away. */
+  const sayProblem = ({ trouble, plain }: Problem) => (
+    <strong>
+      <Words text={trouble} />
+      {plain && (
+        <>
+          {' '}<a href={plain} target="_blank" rel="noreferrer" onClick={() => box.current?.focus()}>Open it as plain text</a>,
+          copy the whole page, and paste it here.
+        </>
+      )}
+    </strong>
+  )
+
   /** What we make of the text so far, and how to start with it when that is possible. */
   const [summary, begin] = ((): [ComponentChildren, (() => void)?] => {
-    if (file.reading) return ['Reading your file…']
-    if (file.trouble) return [<strong>{file.trouble}</strong>]
-    if (code && 'trouble' in code) return [<strong><Words text={sayTrouble(code)} /></strong>]
+    if (waiting) return [waiting]
+    if ('trouble' in news) return [sayProblem(news)]
+    if (link?.from) return [`This is a link to a ${link.from.thing} on ${link.from.site}.`, () => open(link)]
+    if (link) return [sayProblem({ trouble: 'We can only open links to github.com and gitlab.com.', plain: link.plain })]
+    if (code && 'trouble' in code) return [sayProblem({ trouble: sayTrouble(code) })]
     if (code) {
       const { title, sections, aside } = code
       return [
         <>
-          <strong>{isSample ? 'This is our sample, a real change to this app: ' : 'This is a code change: '}</strong>
+          <strong>{isSample ? 'This is our sample, a real change to this app' : origin?.title || 'This is a code change'}: </strong>
           {sayCode(sections.map(linesIn))}.
           {aside.length > 0 && ` ${sayNotCounted(aside.length)}: ${sayAside(aside)}.`}
-          {!isSample && <span class="help"><Words text="Is a new file missing? Git leaves it out until you run `git add`." /></span>}
+          {!isSample && origin?.title === undefined && <span class="help"><Words text="Is a new file missing? Git leaves it out until you run `git add`." /></span>}
         </>,
-        () => onStart({ title, sections }, isSample, { code: { aside, tell: false } }),
+        () => onStart({ title: origin?.title || title, sections }, isSample, { code: { aside, tell: false } }),
       ]
     }
     if (tooLong) return [<strong>That is {inWords(text.length)} characters. We take up to {inWords(MOST_CHARACTERS)}, about 40 pages. Send it in parts.</strong>]
-    if (onlyLink) return [<strong>We can’t open this link. Open it, copy everything, and paste it here.</strong>]
+    if (isLink(text)) return [<strong>We can’t open this link. Open it, copy everything, and paste it here.</strong>]
     if (!document_?.sections.length) return [null]
     return [
       <>
@@ -259,7 +295,7 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
             aria-labelledby="paste-title"
             aria-describedby={`paste-help paste-lock ${showWays ? 'paste-code ' : ''}paste-summary`}
             spellcheck={false}
-            readOnly={file.reading}
+            readOnly={Boolean(waiting)}
             value={text}
             onInput={(event) => write(event.currentTarget.value)}
             onPaste={paste}
@@ -269,12 +305,12 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
           </p>
           {showWays && (
             <p class="help" id="paste-code">
-              <Words text={`For a code change, ${COPY_CHANGE}. Or put \`.diff\` right after the number in a GitHub pull request’s link, and copy that whole page.`} />
+              <Words text={`For a code change, paste the link of a pull request on GitHub or GitLab. Or ${COPY_CHANGE}.`} />
             </p>
           )}
           <div class="actions" ref={actions}>
             <p id="paste-summary" role="status">{summary}</p>
-            {!text && !file.reading && (
+            {!text && !waiting && (
               <>
                 <button type="button" class="quiet" onClick={() => { void loadReader().catch(() => {}); picker.current?.click() }}>Choose a PDF</button>
                 <button type="button" class="quiet" onClick={() => void loadSample('document')}>Use our sample</button>
@@ -289,7 +325,7 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
                 const chosen = event.currentTarget.files?.[0]
                 // So the same file can be chosen again.
                 event.currentTarget.value = ''
-                if (chosen) void takeFile(chosen)
+                if (chosen) takeFile(chosen)
               }}
             />
             {change && (
@@ -306,7 +342,7 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
               aria-disabled={!begin}
               onClick={() => (begin ? begin() : box.current?.focus())}
             >
-              Start reading
+              {link && begin ? 'Open it' : 'Start reading'}
             </button>
           </div>
         </section>

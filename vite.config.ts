@@ -25,24 +25,28 @@ function shortLinks(): Plugin {
 /**
  * Pasted text is only ever shown as text. This is the second lock: even if some
  * of it did reach the page as code, the browser would refuse to run or send it.
+ *
+ * Only the first page may also ask GitHub and GitLab, for the pull request behind a link.
  */
 function contentPolicy(): Plugin {
-  const allow = [
+  const allow = (more: string) => [
     "default-src 'none'",
     "script-src 'self'",
     "style-src 'self'",
     "font-src 'self'",
     "img-src 'self'",
-    `connect-src 'self' ${backendUrl ? new URL(backendUrl).origin : ''}`.trim(),
+    ["connect-src 'self'", backendUrl && new URL(backendUrl).origin, more].filter(Boolean).join(' '),
     "base-uri 'none'",
     "form-action 'none'",
   ].join('; ')
   return {
     name: 'content-policy',
     apply: 'build',
-    transformIndexHtml: () => [
-      { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: allow }, injectTo: 'head-prepend' },
-    ],
+    transformIndexHtml: (_, { path }) => [{
+      tag: 'meta',
+      attrs: { 'http-equiv': 'Content-Security-Policy', content: allow(path === '/index.html' ? 'https://api.github.com https://gitlab.com' : '') },
+      injectTo: 'head-prepend',
+    }],
   }
 }
 

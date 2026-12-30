@@ -45,16 +45,17 @@ A visitor's browser talks straight to the database, so our own code can't be the
 
 ## Code changes too
 
-For anyone who has to review AI-written code that the sender never looked at. You paste a change into the same box and go through it file by file.
+For anyone who has to review AI-written code that the sender never looked at. You paste the link of a pull request into the same box, or the change itself, and go through it file by file.
 
 ![The code example: a change with a yellow note on it. They spent 38 seconds on this. 1,707 lines changed in 17 files. 13 of 17 files were never opened.](docs/example-code.png)
 
 The example is a real change to this app. Only the time is made up.
 
-There are two easy ways to get a change:
+There are three ways to get a change in:
 
-- Run `git diff main` and copy all of it. On a Mac, `git diff main | pbcopy` copies it for you.
-- Put `.diff` right after the number in a GitHub pull request's link, and copy that whole page.
+- **Paste the link of a pull request** on GitHub or GitLab. Your browser gets the change straight from there. This works for public ones.
+- **For a private one, or a GitLab or GitHub inside a company,** only you can open the link, so we don't try. We show you the same link with `.diff` at the end. You open it, copy the whole page and paste it.
+- **Run `git diff main`** and copy all of it. On a Mac, `git diff main | pbcopy` copies it for you.
 
 What is different for code:
 
@@ -68,7 +69,7 @@ What is different for code:
 
 The text is locked in the sender's browser, and so are the names of files. The key is the last part of the link, after the `#`, which browsers never send to a server. So we store text we can't read, plus the seconds per section, the fingerprints and two times: reading started, and sent. There are no names, no emails and no accounts. If someone asked you to read it here, their name is after the `#` too, so we never see it. The sender can delete it all from the browser they sent it from.
 
-A PDF is read in the sender's browser too. The file never leaves it, only the locked text does.
+A PDF is read in the sender's browser too. The file never leaves it, only the locked text does. A pull request goes straight from GitHub or GitLab to that browser, so it never passes through us. They can see that someone asked for it.
 
 If you start reading and never send, the text never leaves your browser. We keep only the fingerprints and the time you started.
 
@@ -81,6 +82,8 @@ If you start reading and never send, the text never leaves your browser. We keep
 - If you read it on paper or in another app, we don't know. Say so in your one line, or leave the time out.
 - A document can have up to 100,000 characters. From a PDF it takes the words, the headings, the lists and the tables, but no pictures or charts. The sender and the reader are both told.
 - It can't read a scan, or a PDF with a password. In a PDF that doesn't say what its headings are, we go by how they look, and that can be wrong. The sender sees the text first and can fix it.
+- It can't open other links, like one to a Google Doc. Browsers don't let one site read another. It says so, and asks for the text instead.
+- GitHub lets one network ask 60 times an hour without signing in, and each pull request takes two. After that you copy the plain page.
 - The reader's minutes are an estimate, at 238 words a minute. People reading in a second language are often slower.
 - Anyone who has the link can open the document.
 - Asking is only asking. We can't tell you if someone opened your link, or make them use it, and anyone can type any name into one.
@@ -107,7 +110,7 @@ npm run local          # the database and the site, at http://localhost:5173
 Tests:
 
 ```bash
-npm test               # splitting, PDFs, code changes, the clock, the lock, every sentence we show
+npm test               # splitting, PDFs, code changes, links, the clock, the lock, every sentence we show
 npm run test:rules     # tries to break the database rules
 npm run test:browser   # the whole thing in Chrome: laptop, phone, keyboard, accessibility
 ```
@@ -131,6 +134,7 @@ On Amplify's free plan it costs nothing to run. A database that nobody uses for 
 | `src/pdf.ts`, `src/pages.ts`, `src/tables.ts` | Turn a PDF back into text with headings, lists and tables |
 | `src/change.ts` | Reads a code change, one section per file |
 | `src/hidden.ts` | Finds the characters in code that you can't see |
+| `src/link.ts` | Opens a pull request by its link |
 | `src/clock.ts` | Counts reading time |
 | `src/seal.ts` | Locks the text, makes the fingerprints and the link |
 | `src/message.ts` | Every sentence on the yellow note |

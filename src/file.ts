@@ -11,7 +11,7 @@ export interface FromFile {
 }
 
 /** What the file picker offers. */
-export const KINDS = '.pdf,.txt,.md,application/pdf,text/plain'
+export const KINDS = '.pdf,.txt,.md,.diff,.patch,application/pdf,text/plain'
 
 const PASTE_IT = 'Open it, copy everything, and paste it here.'
 
@@ -54,7 +54,7 @@ export async function readFile(file: File): Promise<FromFile | { trouble: string
   }
   if (isPdf(file)) return { trouble: TROUBLE.broken(0) }
   if (/\.(docx?|odt|rtf|pages)$/i.test(file.name)) return { trouble: `We can’t read Word files. ${PASTE_IT}` }
-  const isText = file.type.startsWith('text/') || /\.(txt|md|markdown)$/i.test(file.name)
+  const isText = file.type.startsWith('text/') || /\.(txt|md|markdown|diff|patch)$/i.test(file.name)
   if (!isText) return { trouble: 'We can only read PDF and text files.' }
   return { text: await file.text(), pdf: false, note: '' }
 }
