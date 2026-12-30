@@ -65,6 +65,25 @@ describe('finding the sections people already wrote', () => {
     expect(headingsOf(text)).toEqual(['Set up', 'Test'])
   })
 
+  test('a title of the chatbot above the title of the document', () => {
+    const doc = splitDocument(`# Plan for the shop\n\nI'll write a plan for you.\n\n# SHOP PLAN\n\n## Goals\n\n${lorem(60)}\n\n## Costs\n\n${lorem(60)}\n\n### Rent\n\n${lorem(30)}\n\n## Dates\n\n${lorem(60)}`)
+    expect(doc.title).toBe('Plan for the shop')
+    expect(doc.sections.map((s) => s.heading)).toEqual(['Plan for the shop', 'SHOP PLAN: Goals', 'Costs', 'Dates'])
+    expect(doc.sections[2]!.text).toContain('### Rent')
+  })
+
+  test('chapters with smaller headings in them stay chapters', () => {
+    const chapter = (name: string) => `# ${name}\n\n## Why\n\n${lorem(40)}\n\n## How\n\n${lorem(40)}\n\n## When\n\n${lorem(40)}`
+    expect(headingsOf(['Hiring', 'Training', 'Pay'].map(chapter).join('\n\n'))).toEqual(['Hiring', 'Training', 'Pay'])
+  })
+
+  test('a whole document in one block of code, with or without blocks of its own', () => {
+    const inside = (code: string) => `Here is your plan:\n\n\`\`\`markdown\n# Plan\n\n## Set up\n\n${lorem(30)}\n\n${code}## Test\n\n${lorem(30)}\n\n## Undo\n\n${lorem(30)}\n\`\`\`\n\nWant me to change anything?`
+    const names = ['Plan', 'Set up', 'Test', 'Undo']
+    expect(headingsOf(inside(''))).toEqual(names)
+    expect(headingsOf(inside('```\nnpm ci\n```\n\n```\nnpm test\n```\n\n'))).toEqual(names)
+  })
+
   test('text before the first heading is kept', () => {
     const doc = splitDocument(`Hi team, please read this before Friday.\n\n## One\n\n${lorem(30)}\n\n## Two\n\n${lorem(30)}`)
     expect(doc.sections[0]!.text).toContain('before Friday')
