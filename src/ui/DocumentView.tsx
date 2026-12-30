@@ -96,6 +96,7 @@ export function DocumentView({ title, sections, seconds, cut, cutNames = [], not
               <li>Nobody is timing you.</li>
             </ul>
           )}
+          {times && <p class="ask-too">Do you get documents like this one? <a href="/#ask">Ask someone to read it first</a></p>}
         </section>
       </main>
     </>

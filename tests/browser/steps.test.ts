@@ -206,3 +206,12 @@ test('a link with a missing or a changed end explains itself', async ({ page }) 
   await page.goto(link.replace(/[^.]+$/, (key) => `${key[0] === 'A' ? 'B' : 'A'}${key.slice(1)}`))
   await expect(problem).toBeVisible()
 })
+
+test('whoever gets a document can ask for the next one to be read first', async ({ page }) => {
+  await startReading(page)
+  await seeResult(page)
+  await page.getByRole('button', { name: /^Next/ }).click()
+  await page.goto(await getLink(page))
+  await page.getByRole('link', { name: 'Ask someone to read it first' }).click()
+  await expect(page.getByLabel('Your name, so they know who is asking')).toBeVisible()
+})
