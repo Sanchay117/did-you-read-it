@@ -121,6 +121,9 @@ test('we say plainly what we can’t read, and leave the box empty', async ({ pa
     await expect(summary(page)).toHaveText(words)
     await expect(box(page)).toHaveValue('')
   }
-  await choose(page, 'plan.md', Buffer.from('## Why\n\nIt is slow.\n\n## Cost\n\n40 dollars.'), 'text/markdown')
+  await choose(page, 'plan.md', Buffer.from('## Why\r\n\r\nIt is slow.\r\n\r\n## Cost\r\n\r\n40 dollars.'), 'text/markdown')
   await expect(summary(page)).toHaveText('2 sections, less than a minute to read.')
+  // A file from Windows ends its lines another way. It is still our text, so the next file can take its place.
+  await page.dispatchEvent('h1', 'drop', { dataTransfer: await handOver(page, small()) })
+  await expect(summary(page)).toContainText('Only the words came out of your PDF')
 })

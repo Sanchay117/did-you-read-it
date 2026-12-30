@@ -33,6 +33,8 @@ interface Origin {
   note?: string
 }
 
+/** The box ends every line the same way, so we do too. Otherwise a file from Windows looks like something they changed. */
+const inBox = (words: string) => words.replace(/\r\n?/g, '\n')
 const inWords = (n: number) => n.toLocaleString('en')
 
 export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onContinue, onThrowAway, onDeleted }: HomeProps) {
@@ -80,7 +82,7 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
     setFile({ reading: true })
     const read = await readFile(chosen)
     if ('trouble' in read) setFile({ reading: false, trouble: read.trouble })
-    else fill(read)
+    else fill({ ...read, text: inBox(read.text) })
   }
 
   useEffect(() => {
