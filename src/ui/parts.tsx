@@ -1,8 +1,8 @@
 /** The pieces every screen is made of: the sheet's sections and the yellow slip. */
-import type { ComponentChildren } from 'preact'
-import { useEffect, useMemo, useRef } from 'preact/hooks'
+import { createContext, type ComponentChildren } from 'preact'
+import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { linesIn, patchOf, type Patch } from '../change.ts'
-import { codeSideFor, sideFor, type SlipText } from '../message.ts'
+import { between, codeSideFor, noteFor, sideFor, type SlipText } from '../message.ts'
 import { inkFor, type Ink } from '../reading.ts'
 import { toBlocks, wordsIn, type Block, type Section } from '../split.ts'
 import { CodeText, FileName, Size } from './Code.tsx'
@@ -37,14 +37,22 @@ export function Slip({ text, children }: { text: SlipText; children?: ComponentC
   )
 }
 
+/** What looks left in by mistake gets a red line in the text, the way a spelling mistake does. Null when nobody should see that. */
+export const Marks = createContext<RegExp | null>(null)
+
+function Marked({ text }: { text: string }) {
+  const marks = useContext(Marks)
+  return <>{marks ? text.split(marks).map((part, i) => (i % 2 ? <mark class="wavy">{part}</mark> : part)) : text}</>
+}
+
 /** Bold and code inside a line. Everything else in a pasted text stays exactly what it is: text. */
 export function Words({ text }: { text: string }) {
   return (
     <>
       {text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).map((part) =>
-        /^\*\*.+\*\*$/.test(part) ? <strong>{part.slice(2, -2)}</strong>
+        /^\*\*.+\*\*$/.test(part) ? <strong><Marked text={part.slice(2, -2)} /></strong>
         : /^`.+`$/.test(part) ? <code>{part.slice(1, -1)}</code>
-        : part)}
+        : <Marked text={part} />)}
     </>
   )
 }
@@ -79,6 +87,8 @@ function SectionText({ text }: { text: string }) {
 }
 
 export interface Row {
+  /** Its number in the document, when not all sections are in the list. */
+  at?: number
   heading: string
   text: string
   /** Only there for a file of code. */
@@ -89,8 +99,10 @@ export interface Row {
   side: string
   /** The time is ticking, so a screen reader shouldn't read every change. */
   ticking?: boolean
-  /** Being cut right now. */
+  /** Being cut or hidden right now. */
   leaving?: boolean
+  /** What stands below its name, open or not. */
+  below?: ComponentChildren
 }
 
 /** How big each section is: words in a document, changed lines in a file of code. */
@@ -128,7 +140,8 @@ interface SectionsProps {
 export function Sections({ rows, isOpen, onToggle, after }: SectionsProps) {
   return (
     <ol class="sections" role="list">
-      {rows.map((row, i) => {
+      {rows.map((row, place) => {
+        const i = row.at ?? place
         const open = isOpen?.(i) ?? false
         const line = (
           <>
@@ -139,16 +152,43 @@ export function Sections({ rows, isOpen, onToggle, after }: SectionsProps) {
         )
         return (
           <li key={i} class={`${row.ink}${open ? ' open' : ''}${row.leaving ? ' leaving' : ''}`}>
-            <h2>
-              {onToggle
-                ? <button type="button" id={`section-${i}`} class="line" aria-expanded={open} onClick={() => onToggle(i)}>{line}</button>
-                : <span class="line">{line}</span>}
-            </h2>
-            {open && <div class="inside">{row.patch ? <CodeText patch={row.patch} /> : <SectionText text={row.text} />}{after?.(i)}</div>}
+            <div>
+              <h2>
+                {onToggle
+                  ? <button type="button" id={`section-${i}`} class="line" aria-expanded={open} onClick={() => onToggle(i)}>{line}</button>
+                  : <span class="line">{line}</span>}
+              </h2>
+              {row.below}
+              {open && <div class="inside">{row.patch ? <CodeText patch={row.patch} /> : <SectionText text={row.text} />}{after?.(i)}</div>}
+            </div>
           </li>
         )
       })}
     </ol>
+  )
+}
+
+interface SenderNoteProps {
+  /** What the sections are called that were never opened, and how many sections there are. */
+  names: string[]
+  all: number
+  /** Opens the one at this place in `names`, or all of them. */
+  onOpen(place?: number): void
+}
+
+/** What the sender asks for, right above the reader's list of sections. */
+export function SenderNote({ names, all, onOpen }: SenderNoteProps) {
+  const { before, after, named } = noteFor(names.length, all)
+  return (
+    <figure class="sender-note">
+      <blockquote>
+        {before}
+        {named && names.map((name, i) => <>{between(i, names.length)}<button type="button" class="jump" onClick={() => onOpen(i)}>{name}</button></>)}
+        {after}
+      </blockquote>
+      {!named && <button type="button" class="quiet" onClick={() => onOpen()}>Open these {names.length}</button>}
+      <figcaption>From the sender. It matches what we measured.</figcaption>
+    </figure>
   )
 }
 
@@ -163,10 +203,26 @@ export function CutNames({ names }: { names: string[] }) {
   )
 }
 
-/** Puts a section's line at the top of the screen. Needed because closing a long section above moves everything. */
-export function bringUp(index: number, focus: boolean): void {
+/**
+ * Puts a section's line at the top of the screen. Needed because closing a long section above moves everything.
+ * Or puts its first red line in the middle, for someone who wants to see that one.
+ */
+export function bringUp(index: number, focus: boolean, toRed = false): void {
   const line = document.getElementById(`section-${index}`)
   if (focus) line?.focus({ preventScroll: true })
+  const red = toRed && line?.closest('li')?.querySelector('.text .wavy')
+  if (red) red.scrollIntoView({ block: 'center' })
   // The line itself can be stuck to the top of the screen already, so we go by the box around it.
-  line?.closest('li')?.scrollIntoView({ block: 'start' })
+  else line?.closest('li')?.scrollIntoView({ block: 'start' })
+}
+
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** Sections that go away fold up first, so you see what happened. True while they do. */
+export function useLeaving(): [leaving: boolean, leave: () => void] {
+  const [leaving, setLeaving] = useState(false)
+  return [leaving, () => {
+    setLeaving(true)
+    setTimeout(() => setLeaving(false), calm() ? 0 : 600)
+  }]
 }

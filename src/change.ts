@@ -65,8 +65,6 @@ export interface Change {
 /** What makes a link a code change. It is locked together with the text, so even file names stay private. */
 export interface CodeExtra {
   aside: Aside[]
-  /** True when the sender wants a note at the top with the files they never opened. */
-  tell: boolean
 }
 
 /** The list behind a link was made in someone else's browser, so we make sure that we can show it. */

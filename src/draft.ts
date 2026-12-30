@@ -23,6 +23,8 @@ export interface Draft {
   spent: number[]
   open: number | null
   cut: boolean
+  /** They ask the reader to check the sections, or the files, that they never opened. */
+  tell?: boolean
   timed: boolean
   note: string
   /** Only there when it is a code change. */
@@ -94,7 +96,7 @@ export function cutNamesOf(draft: Draft): string[] {
 }
 
 /**
- * The names of the files that were never opened, for the sender's note. None when the
+ * The names of the sections or files that were never opened, for the sender's note. None when the
  * time is left out: the reader's page works them out from the time, so nobody can make them up.
  */
 export function neverOpened(draft: Draft): string[] {
@@ -134,14 +136,15 @@ export async function send(draft: Draft): Promise<SentItem> {
   const kept = keptOf(draft)
   const seconds = secondsOf(draft)
   const note = draft.note.trim()
-  const names = code?.tell ? shortNames(neverOpened(draft), draft) : []
+  // Without the time there is no note about what they never opened, and then we don't even say that there was going to be one.
+  const never = draft.tell && !draft.cut ? neverOpened(draft) : []
   const cutNames = cutNamesOf(draft)
   const body = await lock(key, id, {
     title, note, sample: draft.sample, sections: kept.map((i) => draft.sections[i]!),
     ...(cutNames.length && { cutNames }),
+    ...(never.length && { tell: true as const }),
+    ...(code && { code: { aside: code.aside } }),
     ...(pdf && { pdf }),
-    // Without the time there is no note about files either, and then we don't even say that there was going to be one.
-    ...(code && { code: { ...code, tell: names.length > 0 } }),
   })
   if (draft.timed) await wait(secondsUnconfirmed(draft))
   try {
@@ -158,7 +161,7 @@ export async function send(draft: Draft): Promise<SentItem> {
   return {
     id, key, secret, title, sentAt: new Date().toISOString(),
     ...(askedBy && { askedBy }),
-    ...(code && { code: { paste: names.length || note ? pasteFor(names, note, draft.timed) : '' } }),
+    ...(code && { code: { paste: never.length || note ? pasteFor(shortNames(never, draft), note, draft.timed) : '' } }),
   }
 }
 

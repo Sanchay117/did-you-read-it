@@ -3,13 +3,16 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { patchOf } from '../change.ts'
 import { ReadingClock, stillLimit, stillLimitForCode, type ClockState } from '../clock.ts'
 import { wordsOf, type Draft } from '../draft.ts'
+import { cutAt, findLeftIn } from '../left-in.ts'
 import { sayCode, sum, together } from '../message.ts'
 import { sayEstimate, sayTime } from '../reading.ts'
 import { AsideList, FileName } from './Code.tsx'
-import { bringUp, rowsFor, Sections, sizesOf, Top, useArrive } from './parts.tsx'
+import { bringUp, Marks, rowsFor, Sections, sizesOf, Top, useArrive } from './parts.tsx'
 
 interface ReadProps {
   draft: Draft
+  /** They pressed something that looks left in by mistake, and want to see it in the text. */
+  toRed: boolean
   /** Called every few seconds and when leaving, so a refresh loses nothing. */
   onKeep(progress: Pick<Draft, 'spent' | 'open'>): void
   onDone(): void
@@ -24,12 +27,13 @@ const STOPPED: Record<Exclude<ClockState, 'running'>, string> = {
   away: 'The clock is stopped while you are away.',
 }
 
-export function Read({ draft, onKeep, onDone }: ReadProps) {
+export function Read({ draft, toRed, onKeep, onDone }: ReadProps) {
   const heading = useArrive(`Reading: ${draft.title}`)
   const { sections, code } = draft
   const isCode = code !== undefined
   const words = useMemo(() => wordsOf(draft), [sections])
   const sizes = useMemo(() => sizesOf(sections, isCode), [sections])
+  const marks = useMemo(() => (isCode ? null : cutAt(findLeftIn(draft))), [sections])
   const clockRef = useRef<ReadingClock | null>(null)
   const clock = (clockRef.current ??= new ReadingClock(words, draft.spent, isCode ? stillLimitForCode : stillLimit))
   const [open, setOpen] = useState(draft.open)
@@ -65,6 +69,8 @@ export function Read({ draft, onKeep, onDone }: ReadProps) {
     }
     clock.setOnScreen(!document.hidden, now())
     if (draft.open !== null) clock.openSection(draft.open, now())
+    // They come back to a section further down.
+    if (draft.open || toRed) bringUp(draft.open ?? 0, true, toRed)
     for (const name of SIGNS) window.addEventListener(name, sign, { passive: true })
     document.addEventListener('visibilitychange', seen)
     window.addEventListener('pagehide', keep)
@@ -122,14 +128,16 @@ export function Read({ draft, onKeep, onDone }: ReadProps) {
               <p class="stopped" role="status">{state === 'running' ? '' : isCode ? STOPPED[state].replace('section', 'file') : STOPPED[state]}</p>
             </div>
           </div>
-          <Sections
-            rows={rowsFor({ sections, sizes, seconds, isCode, yet: true }).map((row, i) => (i === open ? { ...row, ink: 'plain', ticking: true } : row))}
-            isOpen={(i) => i === open}
-            onToggle={toggle}
-            after={(i) => i < last
-              ? <button type="button" class="next" onClick={() => openSection(i + 1, true)}>Next: {nameOf(i + 1)}</button>
-              : <button type="button" class="next" onClick={finish}>That was the last one. See my result</button>}
-          />
+          <Marks.Provider value={marks}>
+            <Sections
+              rows={rowsFor({ sections, sizes, seconds, isCode, yet: true }).map((row, i) => (i === open ? { ...row, ink: 'plain', ticking: true } : row))}
+              isOpen={(i) => i === open}
+              onToggle={toggle}
+              after={(i) => i < last
+                ? <button type="button" class="next" onClick={() => openSection(i + 1, true)}>Next: {nameOf(i + 1)}</button>
+                : <button type="button" class="next" onClick={finish}>That was the last one. See my result</button>}
+            />
+          </Marks.Provider>
           {code && <AsideList aside={code.aside} counted={sections.map(patchOf)} />}
         </article>
       </main>

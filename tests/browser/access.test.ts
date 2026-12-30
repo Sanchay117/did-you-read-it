@@ -1,13 +1,7 @@
 /** Keyboard only, screen readers, and small screens. */
-import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page } from '@playwright/test'
-import { expectNoSidewaysScroll, getLink, paste, PLAN, section, seeResult, startOnChange, startReading, test } from './help.ts'
+import { expectAccessible, expectNoSidewaysScroll, getLink, paste, PLAN, section, seeResult, startOnChange, startReading, test } from './help.ts'
 import { CHANGE, LONG } from './real-change.ts'
-
-async function expectAccessible(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([])
-}
 
 /** Presses Tab until something with this name has the focus. */
 async function tabTo(page: Page, name: string | RegExp, role: 'button' | 'link' | 'textbox' = 'button') {
@@ -31,7 +25,7 @@ test('all screens pass the accessibility check and never scroll sideways', async
   await check()
   await seeResult(page)
   await check()
-  await page.getByRole('button', { name: /Cut what|Next: get the link/ }).click()
+  await page.getByRole('button', { name: /Cut what|Next, as it is/ }).first().click()
   await page.waitForTimeout(800)
   await check()
   const link = await getLink(page)

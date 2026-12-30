@@ -99,7 +99,7 @@ h1:focus-visible { outline: none; }
 .line {
   position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 14px;
   width: 100%; min-height: 44px; padding: 9px 0; border: 0; background: none; text-align: left;
-  font-size: 17px; line-height: 26px;
+  font-size: 17px; line-height: 26px; scroll-margin: 72px 0 170px;
 }
 button.line { padding-left: 17px; cursor: pointer; }
 button.line::before {
@@ -114,11 +114,11 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 .never .line, .brief .line { color: var(--faded); }
 .never .heading, .brief .heading { font-weight: 400; }
 
-.sections > li { display: grid; grid-template-rows: 1fr; scroll-margin-top: 72px; }
-.sections > li > h2 { min-height: 0; overflow: hidden; margin: 0 -6px; padding: 0 6px; }
-.sections > li.leaving { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.45s ease-in 0.1s, opacity 0.3s ease-out; }
-.sections:has(button) > li { display: block; }
-.sections:has(button) > li > h2 { overflow: visible; margin: 0; padding: 0; }
+.sections > li { scroll-margin-top: 72px; }
+.sections > .leaving { display: grid; animation: fold 0.45s ease-in 0.1s both, fade 0.3s ease-out both; }
+.sections > .leaving > div { min-height: 0; overflow: hidden; margin: 0 -6px; padding: 0 6px; }
+@keyframes fold { from { grid-template-rows: 1fr; } to { grid-template-rows: 0fr; } }
+@keyframes fade { to { opacity: 0; } }
 
 .inside { padding: 2px 0 26px; }
 .text { max-width: 62ch; line-height: 1.6; }
@@ -140,9 +140,42 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 }
 .next:hover { background: #f1f4f5; }
 
+/* What the sender asks for, at the top of the reader's page. */
+.sender-note { margin: 0 0 16px; padding: 14px 16px 13px; background: #f1f4f5; }
+.sender-note blockquote { font-size: 19px; line-height: 1.4; font-weight: 500; text-wrap: pretty; }
+.sender-note figcaption { color: var(--soft); font-size: 15px; }
+.sender-note blockquote + figcaption { margin-top: 5px; }
+.jump {
+  padding: 0; border: 0; background: none; font-weight: 650; text-align: left; overflow-wrap: anywhere; cursor: pointer;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em;
+}
+.jump:hover { text-decoration-thickness: 2px; }
+
 .cut-names { margin-top: 14px; color: var(--faded); }
 .cut-names ul { display: flex; flex-wrap: wrap; gap: 0 20px; padding: 0; list-style: none; }
 .cut-names li { padding: 3px 0; min-width: 0; }
+
+/* Left in by mistake? --------------------------------------------------------- */
+
+.wavy { background: none; color: inherit; text-decoration: underline wavy #c8102e 1px; text-underline-offset: 4px; text-decoration-skip-ink: none; }
+.place { padding: 0; border: 0; background: none; font-weight: 500; line-height: 1.45; text-align: left; cursor: pointer; }
+.place:hover { background: #f1f4f5; }
+.findings { display: grid; gap: 28px 56px; margin-top: 22px; }
+.findings > * { min-width: 0; }
+.findings .slip { margin-top: 0; margin-bottom: 0; }
+.paste .findings textarea { height: 300px; }
+@supports (field-sizing: content) { .paste .findings textarea { height: auto; field-sizing: content; } }
+.findings .link-row { margin-top: 10px; }
+.findings .field { margin: 16px 0 0; }
+.findings h3 { font-size: 19px; line-height: 1.3; font-weight: 650; letter-spacing: -0.01em; }
+.findings h3 + p, .findings section > .help { margin-top: 6px; }
+.left-in { margin: 4px 0 0; padding: 0; list-style: none; }
+.left-in li { padding: 7px 0; }
+.left-here { padding: 0 0 12px; }
+.left-here .place { display: block; font-size: 16px; }
+.left-here .place + .place, .left-here .help { margin-top: 6px; }
+.still-in { margin: -4px 0 6px; }
+h2:has(button) + .left-here { padding-left: 17px; }
 
 /* A code change --------------------------------------------------------------- */
 
@@ -176,7 +209,7 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
 .code .removed .spaces { background: #f3b5ae; }
 .code > p { padding: 7px 12px 7px var(--side); background: #f1f4f5; color: var(--soft); font: 500 15px/1.4 'Schibsted Grotesk Variable', system-ui, sans-serif; }
 .code > p code { margin-left: 12px; font: 400 13px/1.4 ui-monospace, Menlo, Consolas, monospace; }
-mark { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; font-size: 0.88em; }
+mark:not(.wavy) { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; font-size: 0.88em; }
 
 .files-note { margin: 0 0 16px; padding: 14px 16px 13px; background: #f1f4f5; }
 .files-note p { font-size: 19px; line-height: 1.4; font-weight: 500; }
@@ -233,8 +266,8 @@ mark { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; 
 .ask-too a { font-weight: 600; }
 .leftovers { margin: 0 0 20px; }
 .leftovers ul { list-style: none; margin: 6px 0 0; padding: 0; }
-.leftovers li { font-weight: 500; }
 .leftovers li + li { margin-top: 6px; }
+.leftovers .help { margin-top: 8px; }
 
 .narrow .sheet > * + * { margin-top: 16px; }
 .narrow .sheet > h2 { margin-top: 34px; }
@@ -251,7 +284,7 @@ mark { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; 
 .offer { padding: 20px var(--side) 30px; }
 .offer h1 { font-size: 40px; line-height: 1.04; font-weight: 650; letter-spacing: -0.035em; text-wrap: balance; }
 .offer p { margin: 16px 0 22px; font-size: 18px; line-height: 1.45; max-width: 34em; }
-.offer .second { margin: 14px 0 0; font-size: 16px; }
+.offer .second { margin: 14px 0 0; font-size: 17px; }
 .home:not(.asked) .second a { white-space: nowrap; } /* when someone asked, their name is in it, and that can be long */
 .choices { display: flex; flex-wrap: wrap; gap: 12px 14px; }
 .asked .offer { min-width: 0; }
@@ -271,7 +304,10 @@ mark { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; 
 /* A file is being held over the page. */
 .paste textarea.over { background: #fff7d1; border-color: var(--ink); }
 .paste > .help { margin-top: 8px; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 14px; scroll-margin-bottom: 24px; }
+.paste > .ask-too { margin-top: 34px; }
+.below { scroll-margin: 16px 0 24px; }
+.below:focus-visible { outline: none; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 14px; }
 .actions > p { flex: 1 1 100%; }
 .actions > p:empty { display: none; }
 .waiting { margin: 0 -8px 22px; padding: 12px 16px 6px; background: var(--slip); }
@@ -291,7 +327,7 @@ mark { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; 
   .files .line:has(.side) { grid-template-columns: minmax(0, 1fr) auto 12.5em; }
   .files .side { justify-self: end; }
   /* In a long file you always see which one it is. While reading, the slip is up there until the screen is wide. */
-  .files:not(.reading) .open > h2 { position: sticky; top: 0; z-index: 1; background: var(--paper); }
+  .files:not(.reading) .open > div > h2 { position: sticky; top: 0; z-index: 1; background: var(--paper); }
   .code, .paste .is-code { font-size: 14px; }
   .code { tab-size: 4; }
   .code > div > div::before { left: 16px; }
@@ -306,7 +342,7 @@ mark { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; 
   .page .sheet { width: 660px; min-height: 900px; padding: 34px 52px 40px 36px; }
   .rail, .reading .rail { display: block; position: absolute; left: calc(100% - 30px); top: 34px; bottom: 34px; width: 398px; }
   .rail .slip { margin: 0 0 22px; padding: 24px 24px 24px; }
-  .rail .next-step, .rail .note { padding-left: 48px; }
+  .rail .next-step, .rail .note, .rail .still-in { padding-left: 48px; }
   .title { font-size: 26px; margin-bottom: 14px; }
   .big { font-size: 38px; }
   .slip.live { position: sticky; top: 24px; display: block; }
@@ -324,7 +360,7 @@ mark { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; 
   .top:has(+ .files) { max-width: 1312px; }
   .page.files { max-width: 1240px; }
   .files .sheet { width: calc(100% - 372px); }
-  .files.reading .open > h2 { position: sticky; top: 0; z-index: 1; background: var(--paper); }
+  .files.reading .open > div > h2 { position: sticky; top: 0; z-index: 1; background: var(--paper); }
   .files .inside { padding-left: 0; }
   .code { margin: 0; }
   .code > div > div, .code > p { padding-left: 28px; }
@@ -334,7 +370,7 @@ mark { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; 
   .offer { padding: 24px 0 56px; align-self: center; }
   .offer h1 { font-size: 64px; }
   .offer p { font-size: 20px; margin: 22px 0 28px; }
-  .offer .second { margin: 18px 0 0; font-size: 17px; }
+  .offer .second { margin-top: 18px; }
   .asked .offer { grid-column: 1 / -1; padding-bottom: 44px; }
   .peek { height: 520px; margin: 0 44px 0 -44px; }
   .peek .big { font-size: 38px; }
@@ -342,6 +378,9 @@ mark { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; 
   .peek .slip { margin-left: -16px; margin-right: -16px; }
   .paste, .sent-list { grid-column: 1 / -1; padding: 36px 44px 40px; }
   .paste textarea { height: 280px; }
+  .findings.two { grid-template: auto 1fr / 1fr 1fr; }
+  .two .list { grid-column: 1; grid-row: 1 / 3; }
+  .two .slip { grid-column: 2; }
   .actions > p { flex: 1 1 0; }
 }
 @media (min-width: 1080px) and (min-height: 800px) {
@@ -349,7 +388,7 @@ mark { background: var(--ink); color: #fff; padding: 0 4px; border-radius: 3px; 
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sections > li.leaving { transition: none; }
+  .sections > .leaving { animation: none; display: none; }
 }
 
 @media print {

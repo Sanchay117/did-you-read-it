@@ -48,6 +48,17 @@ test('the first screen says that pull requests work, and leads straight to the b
   }
 })
 
+test('the page that checks a document opens no pull request', async ({ page }) => {
+  await page.goto('/#check')
+  const asked = await play(page)
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.evaluate((words) => navigator.clipboard.writeText(words), HUB)
+  await page.getByRole('textbox', { name: 'Paste the document you got' }).focus()
+  await page.keyboard.press('ControlOrMeta+V')
+  await expect(summary(page)).toHaveText('This is a link to a pull request on GitHub. Here we only check documents.')
+  expect(asked).toEqual([])
+})
+
 test('paste the link, go through the change, send it, and the reviewer sees its real name', async ({ page }) => {
   await page.goto('/')
   const asked = await play(page)

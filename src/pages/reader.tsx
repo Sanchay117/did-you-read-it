@@ -87,6 +87,7 @@ function Reader() {
         seconds={opened.seconds}
         cut={opened.cut}
         cutNames={opened.cutNames}
+        tell={opened.tell}
         note={opened.note}
         code={opened.code}
         times={opened.times}

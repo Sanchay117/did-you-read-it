@@ -14,13 +14,14 @@ import { Sent } from '../ui/Sent.tsx'
 import '../styles.css'
 
 /** Or the end of a link that asks someone to read here first. That is the first page too. */
-type Step = 'home' | 'paste' | 'sample' | 'sample-code' | 'ask' | 'read' | 'result' | 'sent'
+type Step = 'home' | 'paste' | 'sample' | 'sample-code' | 'check' | 'ask' | 'read' | 'result' | 'sent'
 
 function App() {
   const [draft, setDraft] = useState<Draft | null>(loadDraft)
   const [sent, setSent] = useState<SentItem[]>(loadSent)
   const [step, setStep] = useState<Step>(() => (location.hash.slice(1) || 'home') as Step)
   const [serverSilent, setServerSilent] = useState(false)
+  const [toRed, setToRed] = useState(false)
 
   // The newest draft, for things that finish after the screen has moved on.
   const latest = useRef(draft)
@@ -92,6 +93,7 @@ function App() {
       <Read
         key={draft.key}
         draft={draft}
+        toRed={toRed}
         onKeep={(progress) => change(progress, false)}
         onDone={() => { go('result'); void tellServer() }}
       />
@@ -105,7 +107,11 @@ function App() {
         serverSilent={serverSilent}
         onChange={change}
         onRetry={() => void tellServer()}
-        onBack={() => { change({ cut: false }); go('read') }}
+        onBack={(open) => {
+          change({ cut: false, tell: false, ...(open !== undefined && { open }) })
+          setToRed(open !== undefined)
+          go('read')
+        }}
         onSent={(item) => { remember([item, ...sent]); replaceDraft(null); go('sent', 'replace') }}
       />
     )
@@ -116,13 +122,16 @@ function App() {
   if (step === 'ask') return <Ask />
   return (
     <Home
+      key={step === 'check' ? 'check' : 'home'}
       askedBy={askedBy}
+      checking={step === 'check'}
       draft={draft}
       sent={sent}
       toBox={step === 'paste'}
       withSample={step === 'sample' ? 'document' : step === 'sample-code' ? 'code' : null}
       onStart={start}
       onAsk={() => go('ask')}
+      onCheck={() => go('check')}
       onContinue={() => { if (askedBy) change({ askedBy }); go('read') }}
       onThrowAway={() => replaceDraft(null)}
       onDeleted={deleted}

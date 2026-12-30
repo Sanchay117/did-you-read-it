@@ -2,7 +2,7 @@
 import { useMemo } from 'preact/hooks'
 import { shortName, type Aside, type Patch, type Run } from '../change.ts'
 import { showHidden } from '../hidden.ts'
-import { between, noteFor, REASONS, sayAll, sayAside, sayNotCounted } from '../message.ts'
+import { between, fileNoteFor, REASONS, sayAll, sayAside, sayNotCounted } from '../message.ts'
 
 /** Text with its hidden characters in sight. */
 function Shown({ text }: { text: string }) {
@@ -103,14 +103,15 @@ interface FilesNoteProps {
   all: string[]
   /** The ones that were never opened. */
   never: string[]
-  onJump(path: string): void
+  /** Opens the one at this place in that list. */
+  onOpen(place: number): void
 }
 
 /** The sender's note at the top of the reader's page. Every name goes to its file. */
-export function FilesNote({ all, never, onJump }: FilesNoteProps) {
-  const { before, after, below } = noteFor(never.length)
-  const names = never.slice(0, never.length > MOST_NAMES ? MOST_NAMES - 3 : MOST_NAMES).map((path) => (
-    <button type="button" class="file" onClick={() => onJump(path)}><Shown text={shortName(path, all)} /></button>
+export function FilesNote({ all, never, onOpen }: FilesNoteProps) {
+  const { before, after, below } = fileNoteFor(never.length)
+  const names = never.slice(0, never.length > MOST_NAMES ? MOST_NAMES - 3 : MOST_NAMES).map((path, i) => (
+    <button type="button" class="file" onClick={() => onOpen(i)}><Shown text={shortName(path, all)} /></button>
   ))
   return (
     <figure class="files-note">

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { describe, expect, test } from 'vitest'
-import { MOST_BYTES, type Aside } from '../src/change.ts'
+import { MOST_BYTES, type Aside, type CodeExtra } from '../src/change.ts'
 import { fingerprints, linkPart, lock, newKey, newSecret, readLinkPart, unlock } from '../src/seal.ts'
 import { OLD_DOCUMENT, OLD_LINK } from './old-link.ts'
 
@@ -28,7 +28,7 @@ test('a link that was sent before code changes existed still opens, with the sam
 describe('a code change', () => {
   const lock1: Aside = { path: 'package-lock.json', why: 'lock', added: 400, removed: 12 }
   const sections = [{ heading: 'src/pay.ts', text: '--- a/src/pay.ts\n+++ b/src/pay.ts\n@@ -1 +1 @@\n-a\n+b\r' }]
-  const change = { ...document, sections, code: { aside: [lock1], tell: true } }
+  const change = { ...document, sections, tell: true as const, code: { aside: [lock1] } }
 
   test('comes out exactly as it went in, and not even a file name can be read on the way', async () => {
     const [id, key] = [randomUUID(), newKey()]
@@ -36,6 +36,14 @@ describe('a code change', () => {
     expect(await unlock(key, id, body)).toEqual(change)
     const bytes = atob(body.replaceAll('-', '+').replaceAll('_', '/'))
     for (const name of ['pay', 'package', 'lock']) expect(bytes).not.toContain(name)
+  })
+
+  test('the first links kept the note in another place, and it is still there', async () => {
+    const [id, key] = [randomUUID(), newKey()]
+    const { tell, ...rest } = change
+    const send = (note: unknown) => lock(key, id, { ...rest, code: { aside: [lock1], tell: note } as unknown as CodeExtra })
+    expect(await unlock(key, id, await send(true))).toEqual(change)
+    expect(await unlock(key, id, await send(false))).toEqual(rest)
   })
 
   test('the largest one still fits in the database', async () => {
@@ -55,7 +63,7 @@ describe('a code change', () => {
   test('a list that someone made up opens nothing', async () => {
     const [id, key] = [randomUUID(), newKey()]
     for (const wrong of [{}, 'x', [null], [{ ...lock1, why: 'boring' }], [{ ...lock1, path: 1 }], [{ ...lock1, added: -1 }], [{ ...lock1, removed: '1' }]]) {
-      const body = await lock(key, id, { ...change, code: { aside: wrong as Aside[], tell: true } })
+      const body = await lock(key, id, { ...change, code: { aside: wrong as Aside[] } })
       await expect(unlock(key, id, body)).rejects.toThrow()
     }
   })
@@ -84,6 +92,12 @@ test('the reader learns that it was a PDF, and only from a real yes', async () =
   const [id, key] = [randomUUID(), newKey()]
   expect((await unlock(key, id, await lock(key, id, { ...document, pdf: true }))).pdf).toBe(true)
   expect(await unlock(key, id, await lock(key, id, { ...document, pdf: '<b>yes</b>' as unknown as true }))).toEqual(document)
+})
+
+test('the same for a note about what they didn’t open', async () => {
+  const [id, key] = [randomUUID(), newKey()]
+  expect((await unlock(key, id, await lock(key, id, { ...document, tell: true }))).tell).toBe(true)
+  expect(await unlock(key, id, await lock(key, id, { ...document, tell: 'yes' as unknown as true }))).toEqual(document)
 })
 
 test('a wrong key, another row, or one changed letter opens nothing', async () => {

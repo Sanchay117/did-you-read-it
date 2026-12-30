@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test as base, type Page, type Request } from '@playwright/test'
 
 /** Every test deletes the documents it started, so testing the live site leaves nothing behind. */
@@ -73,6 +74,11 @@ export async function getLink(page: Page): Promise<string> {
 export async function secondsIn(page: Page, selector = '.slip .big'): Promise<number> {
   const text = (await page.locator(selector).first().innerText()).replaceAll('\u00a0', ' ')
   return Number(/(\d+) second/.exec(text)?.[1] ?? NaN)
+}
+
+export async function expectAccessible(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([])
 }
 
 /** The page never scrolls sideways. */

@@ -123,7 +123,7 @@ test('copying code from the page gives the code and nothing else', async ({ page
 test('documents stay the main story, and code is one small line below', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Send a document with the time you spent reading it.')
-  await expect(page.locator('.offer .button')).toHaveText(['See the 38-second example', 'Ask someone to read it first'])
+  await expect(page.locator('.offer .button')).toHaveText(['See the 38-second example', 'Check a document you got'])
   await page.getByRole('link', { name: 'see an example' }).click()
   await expect(slip(page)).toContainText('They spent 38 seconds on this.')
 })
@@ -145,6 +145,32 @@ test('the example for code asks no server, and says that only the time is made u
   await page.getByRole('link', { name: 'Try sending one' }).click()
   await expect(summary(page)).toContainText('This is our sample, a real change to this app: 1,707 lines in 17 files.')
   await expect(page.getByRole('button', { name: 'Start reading' })).toBeFocused()
+})
+
+test('what is for documents stays out of code', async ({ page }) => {
+  // Code is full of things that would be a blank in a document.
+  await startOnChange(page, [
+    'diff --git a/names.ts b/names.ts', 'new file mode 100644', 'index 0000000..1234567', '--- /dev/null', '+++ b/names.ts', '@@ -0,0 +1,3 @@',
+    '+const label = "[Your Name]"', '+// Would you like me to add more?', '+const price = "$X"', '',
+  ].join('\n'))
+  await expect(page.locator('.code .added > div')).toHaveCount(3)
+  await expect(page.locator('.wavy')).toHaveCount(0)
+  await seeResult(page)
+  await expect(page.getByText('Left in by mistake?')).toHaveCount(0)
+
+  await page.goto('/example-code')
+  await expect(page.locator('.files-note')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Read only what they read' })).toHaveCount(0)
+})
+
+test('the page that checks a document says so when it gets code', async ({ page }) => {
+  await page.goto('/#check')
+  const box = page.getByRole('textbox', { name: 'Paste the document you got' })
+  await box.fill(CHANGE)
+  await expect(summary(page)).toHaveText('This looks like a code change. Here we only check documents.')
+  await expect(page.locator('.findings')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Treat it as a document' }).click()
+  await expect(page.locator('.findings')).toBeVisible()
 })
 
 test('you can treat a change as a document, and change your mind', async ({ page }) => {
@@ -302,5 +328,5 @@ test('a document still goes the way it did', async ({ page }) => {
   await expect(slip(page)).toContainText(/minutes?/)
   await seeResult(page)
   await expect(page.getByRole('button', { name: 'Cut what I didn’t read' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Tell them what I didn’t open' })).toHaveCount(0)
+  await expect(page.getByText('Cuts nothing. Puts a note at the top of their page.')).toBeVisible()
 })

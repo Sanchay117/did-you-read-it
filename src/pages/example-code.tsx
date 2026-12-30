@@ -17,13 +17,16 @@ render(
     sections={sections}
     seconds={sections.map(({ heading }) => CODE_SECONDS[heading] ?? 0)}
     cut={0}
-    code={{ aside, tell: true }}
+    tell
+    code={{ aside }}
     label="An example. The code is a real change to this app. We made up the time."
   >
-    <div class="next-step">
-      <a class="button wide-button" href="/#sample-code">Try sending one</a>
-      <p>Use this change or your own pull request. No account needed.</p>
-    </div>
+    {() => (
+      <div class="next-step">
+        <a class="button wide-button" href="/#sample-code">Try sending one</a>
+        <p>Use this change or your own pull request. No account needed.</p>
+      </div>
+    )}
   </DocumentView>,
   document.getElementById('app')!,
 )

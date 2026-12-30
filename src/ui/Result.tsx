@@ -1,13 +1,15 @@
-/** Step 3: see your own result first. Then cut what you didn't read, or say which files you didn't open. */
-import { useEffect, useRef, useState } from 'preact/hooks'
+/** Step 3: see your own result first. Then cut what you didn't read, or say which sections or files you didn't open. */
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { ServerTrouble } from '../api.ts'
 import { patchOf } from '../change.ts'
 import {
   cutNamesOf, keptOf, neverOpened, secondsOf, secondsUnconfirmed, send, shortNames, type Draft, type SentItem,
 } from '../draft.ts'
-import { codeSlipFor, cutFor, sayNote, slipFor } from '../message.ts'
+import { findLeftIn } from '../left-in.ts'
+import { codeSlipFor, cutFor, sayFileNote, sayNote, sayThings, slipFor } from '../message.ts'
 import { AsideList } from './Code.tsx'
-import { CutNames, rowsFor, Sections, sizesOf, Slip, Top, useArrive } from './parts.tsx'
+import { LeftInHere } from './LeftIn.tsx'
+import { calm, CutNames, rowsFor, Sections, sizesOf, Slip, Top, useArrive, useLeaving } from './parts.tsx'
 
 interface ResultProps {
   draft: Draft
@@ -15,7 +17,8 @@ interface ResultProps {
   serverSilent: boolean
   onChange(change: Partial<Draft>): void
   onRetry(): void
-  onBack(): void
+  /** Back to reading, where they were or in this section. */
+  onBack(section?: number): void
   onSent(item: SentItem): void
 }
 
@@ -29,8 +32,6 @@ const TROUBLE: Record<ServerTrouble['kind'], string> = {
   gone: 'This one was already sent or deleted, so it can’t be sent again. Start again with a new read.',
 }
 
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-
 export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent }: ResultProps) {
   const heading = useArrive(`Your result: ${draft.title}`)
   const { sections, code } = draft
@@ -38,10 +39,10 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
   const sizes = sizesOf(sections, isCode)
   const seconds = secondsOf(draft)
   const plan = cutFor(sizes, seconds)
-  const never = isCode ? shortNames(neverOpened(draft), draft) : []
+  const never = neverOpened(draft)
 
-  const [deciding, setDeciding] = useState(isCode ? never.length > 0 && !code.tell : plan.cut > 0 && !draft.cut)
-  const [leaving, setLeaving] = useState(false)
+  const [deciding, setDeciding] = useState(!draft.cut && !draft.tell && (isCode ? never.length : plan.cut) > 0)
+  const [leaving, leave] = useLeaving()
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState('')
   const [unconfirmed] = useState(() => (draft.id ? secondsUnconfirmed(draft) > LONGEST_HOLD : false))
@@ -66,20 +67,31 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
     : slipFor({ words: kept.map((i) => sizes[i]!), seconds: shownSeconds, cut: draft.cut ? plan.cut : 0 }, 'You')
   const rows = rowsFor({ sections, sizes, seconds: draft.timed ? seconds : null, isCode })
 
+  // Only in documents. A blank in code is code.
+  const left = useMemo(() => (isCode ? [] : findLeftIn(draft)), [sections])
+  const still = left.filter(({ section }) => section === null || kept.includes(section))
+  const leftIn = (section: number | null) => (
+    <LeftInHere lines={left.filter((line) => line.section === section)} onGo={() => onBack(section ?? undefined)} />
+  )
+  const toFirstLeft = () => {
+    const first = document.querySelector<HTMLElement>('.left-here .place')
+    first?.scrollIntoView({ block: 'center' })
+    first?.focus({ preventScroll: true })
+  }
+
   const cut = () => {
     onChange({ cut: true })
     setDeciding(false)
-    setLeaving(true)
-    setTimeout(() => setLeaving(false), calm() ? 0 : 600)
+    leave()
   }
-  const putBack = () => {
-    onChange({ cut: false })
+  /** Some things have to stay in, read or not, and code always does. Then the reader can at least know where to look. */
+  const tell = () => {
+    onChange({ tell: true })
+    setDeciding(false)
+  }
+  const undo = () => {
+    onChange({ cut: false, tell: false })
     setDeciding(true)
-  }
-  /** Code can't be cut just because nobody read it. So the sender can say it instead. */
-  const tell = (yes: boolean) => {
-    if (code) onChange({ code: { ...code, tell: yes } })
-    setDeciding(!yes)
   }
   const getLink = async () => {
     setSending(true)
@@ -100,42 +112,43 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
           <h1 class="title" ref={heading} tabIndex={-1}>{draft.title}</h1>
           <div class="rail"><div class="pinned" ref={pinned}>
             <Slip text={slip} />
-            {deciding && isCode ? (
+            {still.length > 0 && (
+              <p class="still-in"><button type="button" class="quiet" onClick={toFirstLeft}>Left in by mistake? See {sayThings(still.length)} in&nbsp;red</button></p>
+            )}
+            {deciding ? (
               <div class="next-step">
-                <button type="button" class="button wide-button" onClick={() => tell(true)}>Tell them what I didn’t open</button>
-                <p>Puts a note at the top of their page.</p>
-                <button type="button" class="quiet" onClick={onBack}>Keep reading</button>
-                <button type="button" class="quiet" onClick={() => setDeciding(false)}>Next, without a note</button>
-              </div>
-            ) : deciding ? (
-              <div class="next-step">
-                {plan.kept.length > 0 ? (
+                {isCode ? null : plan.kept.length > 0 ? (
                   <>
                     <button type="button" class="button wide-button" onClick={cut}>Cut what I didn’t read</button>
                     <p>Leaves {plan.kept.length} of {sizes.length} sections. {plan.saves}</p>
-                    <button type="button" class="quiet" onClick={onBack}>Keep reading</button>
-                    <button type="button" class="quiet" onClick={() => setDeciding(false)}>Next, without cutting</button>
                   </>
                 ) : (
                   <>
-                    <button type="button" class="button wide-button" onClick={onBack}>Keep reading</button>
+                    <button type="button" class="button wide-button" onClick={() => onBack()}>Keep reading</button>
                     <p>You can cut what you didn’t read. Here, that would leave nothing.</p>
-                    <button type="button" class="quiet" onClick={() => setDeciding(false)}>Next: get the link</button>
                   </>
                 )}
+                {never.length > 0 && (
+                  <>
+                    <button type="button" class={`button wide-button${isCode ? '' : ' outlined'}`} onClick={tell}>Tell them what I didn’t open</button>
+                    <p>{isCode ? 'Puts' : 'Cuts nothing. Puts'} a note at the top of their page.</p>
+                  </>
+                )}
+                {(isCode || plan.kept.length > 0) && <button type="button" class="quiet" onClick={() => onBack()}>Keep reading</button>}
+                <button type="button" class="quiet" onClick={() => setDeciding(false)}>{isCode ? 'Next, without a note' : 'Next, as it is'}</button>
               </div>
             ) : (
               <div class="next-step">
                 {draft.cut && (
                   <p class="done" role="status">
-                    <strong>{plan.saves}</strong> <button type="button" class="quiet" onClick={putBack}>Undo</button>
+                    <strong>{plan.saves}</strong> <button type="button" class="quiet" onClick={undo}>Undo</button>
                   </p>
                 )}
-                {code?.tell && never.length > 0 && (
+                {draft.tell && never.length > 0 && (
                   <div class="told" role="status">
-                    <blockquote>{sayNote(never)}</blockquote>
-                    <p class="help">This will be at the top of their page{never.length > 3 && ', with the names of the files'}.</p>
-                    <button type="button" class="quiet" onClick={() => tell(false)}>Take it out</button>
+                    <blockquote>{isCode ? sayFileNote(shortNames(never, draft)) : sayNote(never, sizes.length)}</blockquote>
+                    <p class="help">This will be at the top of their page{isCode && never.length > 3 && ', with the names of the files'}.</p>
+                    <button type="button" class="quiet" onClick={undo}>Take it out</button>
                   </div>
                 )}
                 <label class="field">
@@ -182,11 +195,12 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
                     {serverSilent && <button type="button" class="button wide-button" onClick={onRetry}>Try again</button>}
                   </>
                 )}
-                <button type="button" class="quiet" onClick={onBack}>Keep reading</button>
+                <button type="button" class="quiet" onClick={() => onBack()}>Keep reading</button>
               </div>
             )}
           </div></div>
-          <Sections rows={shown.map((i) => ({ ...rows[i]!, leaving: leaving && !kept.includes(i) }))} />
+          {leftIn(null)}
+          <Sections rows={shown.map((i) => ({ ...rows[i]!, at: i, leaving: leaving && !kept.includes(i), below: leftIn(i) }))} />
           {code && <AsideList aside={code.aside} counted={sections.map(patchOf)} />}
           {!leaving && <CutNames names={cutNamesOf(draft)} />}
         </article>

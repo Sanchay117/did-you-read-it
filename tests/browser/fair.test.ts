@@ -77,7 +77,7 @@ test('swapping the text after reading is noticed, and then no time is shown', as
     localStorage.setItem('dyri.draft', JSON.stringify(draft))
   })
   await page.reload()
-  await page.getByRole('button', { name: 'Next, without cutting' }).click()
+  await page.getByRole('button', { name: 'Next, as it is' }).click()
   const link = await getLink(page)
   const reader = await context.newPage()
   await reader.goto(link)
