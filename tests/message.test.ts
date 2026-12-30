@@ -34,12 +34,31 @@ describe('the 38-second example is true to our own rules', () => {
   })
 })
 
-test('the minutes saved fit the two numbers people see, also when less than a minute is left', () => {
+describe('what cutting saves', () => {
   const saves = (kept: number, cut: number) => plain(cutFor([kept, cut], [999, 0]).saves)
-  expect(saves(476, 4760)).toBe('Saves them about 20 minutes.') // about 22 becomes about 2
-  expect(saves(170, 230)).toBe('Saves them about 1 minute.') // about 2 becomes less than one
-  expect(saves(40, 480)).toBe('Saves them about 2 minutes.') // about 2 becomes a few words
-  expect(saves(170, 100)).toBe('Saves them less than a minute.') // about 1 becomes less than one
+
+  test('fits the two times people see', () => {
+    expect(saves(476, 4760)).toBe('Saves them about 20 minutes.') // about 22 becomes about 2
+    expect(saves(400, 60)).toBe('Saves them less than a minute.') // about 2 stays about 2
+    expect(saves(100, 60)).toBe('Saves them less than a minute.') // less than one stays less than one
+  })
+
+  test('is never all of it, because something is still left to read', () => {
+    expect(saves(117, 1109)).toBe('Saves them about 4 minutes.') // about 5 becomes less than one
+    expect(saves(170, 230)).toBe('Saves them about 1 minute.') // about 2 becomes less than one
+    expect(saves(170, 100)).toBe('Saves them less than a minute.') // about 1 becomes less than one
+  })
+
+  test('adds up at any size', () => {
+    const minutes = (text: string) => Number(/about (\d+) minute/.exec(plain(text))?.[1] ?? 0)
+    const takes = (words: number) => minutes(slipFor({ words: [words], seconds: [999], cut: 0 }, 'You').takes)
+    for (let kept = 10; kept < 3000; kept += 70) {
+      for (let cut = 10; cut < 6000; cut += 130) {
+        const adds = minutes(saves(kept, cut)) + Math.max(1, takes(kept))
+        expect(adds, `${kept} words stay, ${cut} go`).toBe(Math.max(1, takes(kept + cut)))
+      }
+    }
+  })
 })
 
 describe('we only say what we know', () => {
