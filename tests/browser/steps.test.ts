@@ -194,7 +194,15 @@ test('copying gives the whole link, and we don’t say “Copied” when it didn
   await expect(page.getByRole('button', { name: 'Couldn’t copy' })).toBeVisible()
 })
 
-test('a link with a missing end explains itself', async ({ page }) => {
+test('a link with a missing or a changed end explains itself', async ({ page }) => {
+  const problem = page.getByRole('heading', { name: 'Part of this link is missing or changed.' })
   await page.goto('/r#abc')
-  await expect(page.getByRole('heading', { name: 'Part of this link is missing.' })).toBeVisible()
+  await expect(problem).toBeVisible()
+
+  await startReading(page)
+  await seeResult(page)
+  await page.getByRole('button', { name: /^Next/ }).click()
+  const link = await getLink(page)
+  await page.goto(link.replace(/[^.]+$/, (key) => `${key[0] === 'A' ? 'B' : 'A'}${key.slice(1)}`))
+  await expect(problem).toBeVisible()
 })
