@@ -60,6 +60,13 @@ test('before you send: you see it below the section you never opened, and the re
   await expect(page.locator('.text mark')).toBeInViewport()
   await expectAccessible(page)
 
+  // The other one is at the end of a long section, and that is where they land.
+  await seeResult(page)
+  await page.locator('.sections > li', { hasText: 'Risks' }).locator('.place').click()
+  await expect(section(page, 'Risks')).toBeFocused()
+  await expect(page.locator('.text mark')).toHaveText('Would you like me to turn this into a table?')
+  await expect(page.locator('.text mark')).toBeInViewport({ ratio: 1 })
+
   // Cutting takes out what you never read, and what is wrong with it.
   await seeResult(page)
   await page.getByRole('button', { name: 'Cut what I didn’t read' }).click()

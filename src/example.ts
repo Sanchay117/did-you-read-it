@@ -21,11 +21,15 @@ export const EXAMPLE_SECTIONS: { heading: string; seconds: number }[] = [
   { heading: 'Next steps', seconds: 9 },
 ]
 
-/** Lines in our sample that nobody who read it would have sent. They are all in sections that this sender never opened. */
-export const STILL_IN_THERE = [
-  'As of my last update, I do not have access to your real customer numbers',
-  'from [insert current number] days',
-  '(Source: add the real survey here.)',
+/**
+ * Lines in our sample that nobody who read it would have sent. They are all in sections that this
+ * sender never opened. Our list finds every second part, and shows it in red before someone sends.
+ */
+export const MISSED: { section: number; parts: string[] }[] = [
+  { section: 1, parts: ['', 'As of my last update, I do not have access to your real customer numbers'] },
+  { section: 2, parts: ['from ', '[insert current number]', ' days'] },
+  // No list finds this one.
+  { section: 6, parts: ['all new customers on 30 February'] },
 ]
 
 export const EXAMPLE_SLIP = {

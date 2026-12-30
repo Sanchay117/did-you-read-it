@@ -99,7 +99,7 @@ h1:focus-visible { outline: none; }
 .line {
   position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 14px;
   width: 100%; min-height: 44px; padding: 9px 0; border: 0; background: none; text-align: left;
-  font-size: 17px; line-height: 26px; scroll-margin-top: 72px;
+  font-size: 17px; line-height: 26px; scroll-margin: 72px 0 170px;
 }
 button.line { padding-left: 17px; cursor: pointer; }
 button.line::before {
@@ -138,6 +138,17 @@ button.line:hover .heading { text-decoration: underline; text-decoration-thickne
   border-radius: 4px; background: var(--paper); font-weight: 600; text-align: left; cursor: pointer;
 }
 .next:hover { background: #f1f4f5; }
+
+/* What the sender asks for, at the top of the reader's page. */
+.sender-note { margin: 0 0 16px; padding: 14px 16px 13px; background: #f1f4f5; }
+.sender-note blockquote { font-size: 19px; line-height: 1.4; font-weight: 500; text-wrap: pretty; }
+.sender-note figcaption { color: var(--soft); font-size: 15px; }
+.sender-note blockquote + figcaption { margin-top: 5px; }
+.jump {
+  padding: 0; border: 0; background: none; font-weight: 650; text-align: left; overflow-wrap: anywhere; cursor: pointer;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em;
+}
+.jump:hover { text-decoration-thickness: 2px; }
 
 .cut-names { margin-top: 14px; color: var(--faded); }
 .cut-names ul { display: flex; flex-wrap: wrap; gap: 0 20px; padding: 0; list-style: none; }
@@ -184,9 +195,11 @@ h2:has(button) + .left-here { padding-left: 17px; }
 .problem { margin: 0 0 12px; font-weight: 600; }
 
 .note { margin: 0 0 16px; }
-.note blockquote { font-size: 19px; line-height: 1.35; font-weight: 500; }
-.note blockquote::before { content: '“'; }
-.note blockquote::after { content: '”'; }
+.told { margin: 0 0 10px; }
+.told .help { margin-top: 4px; }
+.note blockquote, .told blockquote { font-size: 19px; line-height: 1.35; font-weight: 500; }
+.note blockquote::before, .told blockquote::before { content: '“'; }
+.note blockquote::after, .told blockquote::after { content: '”'; }
 .note figcaption { margin-top: 4px; color: var(--soft); font-size: 15px; }
 
 /* What it can't tell you, and the link --------------------------------------- */
@@ -202,8 +215,8 @@ h2:has(button) + .left-here { padding-left: 17px; }
 .ask-too a { font-weight: 600; }
 .leftovers { margin: 0 0 20px; }
 .leftovers ul { list-style: none; margin: 6px 0 0; padding: 0; }
-.leftovers li { font-weight: 500; }
 .leftovers li + li { margin-top: 6px; }
+.leftovers .help { margin-top: 8px; }
 
 .narrow .sheet > * + * { margin-top: 16px; }
 .narrow .sheet > h2 { margin-top: 34px; }

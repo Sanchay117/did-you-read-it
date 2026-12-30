@@ -1,7 +1,7 @@
 /** The pieces every screen is made of: the sheet's sections and the yellow slip. */
 import { createContext, type ComponentChildren } from 'preact'
-import { useContext, useEffect, useMemo, useRef } from 'preact/hooks'
-import type { SlipText } from '../message.ts'
+import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { between, noteFor, type SlipText } from '../message.ts'
 import type { Ink } from '../reading.ts'
 import { toBlocks, type Block } from '../split.ts'
 
@@ -137,6 +137,30 @@ export function Sections({ rows, isOpen, onToggle, after }: SectionsProps) {
   )
 }
 
+interface SenderNoteProps {
+  /** What the sections are called that were never opened, and how many sections there are. */
+  names: string[]
+  all: number
+  /** Opens the one at this place in `names`, or all of them. */
+  onOpen(place?: number): void
+}
+
+/** What the sender asks for, right above the reader's list of sections. */
+export function SenderNote({ names, all, onOpen }: SenderNoteProps) {
+  const { before, after, named } = noteFor(names.length, all)
+  return (
+    <figure class="sender-note">
+      <blockquote>
+        {before}
+        {named && names.map((name, i) => <>{between(i, names.length)}<button type="button" class="jump" onClick={() => onOpen(i)}>{name}</button></>)}
+        {after}
+      </blockquote>
+      {!named && <button type="button" class="quiet" onClick={() => onOpen()}>Open these {names.length}</button>}
+      <figcaption>From the sender. It matches what we measured.</figcaption>
+    </figure>
+  )
+}
+
 /** What the sections that were cut are called, below the ones that are left. The sender and the reader see the same list. */
 export function CutNames({ names }: { names: string[] }) {
   if (!names.length) return null
@@ -148,9 +172,25 @@ export function CutNames({ names }: { names: string[] }) {
   )
 }
 
-/** Puts a section's line at the top of the screen. Needed because closing a long section above moves everything. */
-export function bringUp(index: number, focus: boolean): void {
+/**
+ * Puts a section's line at the top of the screen. Needed because closing a long section above moves everything.
+ * Or puts its first red line in the middle, for someone who wants to see that one.
+ */
+export function bringUp(index: number, focus: boolean, toRed = false): void {
   const line = document.getElementById(`section-${index}`)
   if (focus) line?.focus({ preventScroll: true })
-  line?.scrollIntoView({ block: 'start' })
+  const red = toRed && line?.closest('li')?.querySelector('.text .wavy')
+  if (red) red.scrollIntoView({ block: 'center' })
+  else line?.scrollIntoView({ block: 'start' })
+}
+
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** Sections that go away fold up first, so you see what happened. True while they do. */
+export function useLeaving(): [leaving: boolean, leave: () => void] {
+  const [leaving, setLeaving] = useState(false)
+  return [leaving, () => {
+    setLeaving(true)
+    setTimeout(() => setLeaving(false), calm() ? 0 : 600)
+  }]
 }

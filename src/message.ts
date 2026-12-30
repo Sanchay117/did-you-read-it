@@ -90,8 +90,8 @@ function minutesSaved(before: number, after: number): number {
   return Math.max(0, readerMinutes(before) - Math.max(1, readerMinutes(after)))
 }
 
-/** What is left without the sections nobody spent enough time on. The sender can cut them, and the reader can skip them. */
-export function cutFor(words: number[], seconds: number[], by: 'You' | 'They' = 'You') {
+/** What is left without the sections nobody spent enough time on, before anyone presses "Cut what I didn't read". */
+export function cutFor(words: number[], seconds: number[]) {
   const inks = inksOf(words, seconds)
   const kept = inks.flatMap((ink, i) => (ink === 'enough' ? [i] : []))
   const saved = minutesSaved(sum(words), sum(kept.map((i) => words[i]!)))
@@ -101,7 +101,22 @@ export function cutFor(words: number[], seconds: number[], by: 'You' | 'They' = 
     never: inks.filter((ink) => ink === 'never').length,
     brief: inks.filter((ink) => ink === 'brief').length,
     saved,
-    saves: together(`Saves ${by === 'You' ? 'them' : 'you'} ${sayMinutes(saved)}.`),
+    saves: together(`Saves them ${sayMinutes(saved)}.`),
+  }
+}
+
+/** The same for the reader, who can hide those sections. Null when that wouldn't save them a minute. */
+export function skipFor(words: number[], seconds: number[]) {
+  const { kept, cut, saved } = cutFor(words, seconds)
+  if (!kept.length || !cut || !saved) return null
+  const left = sayEstimate(sum(kept.map((i) => words[i]!)))
+  return {
+    kept,
+    takes: together(`It will take you ${left}.`),
+    leaves: together(`${count(kept.length, 'section')}, ${left} instead of ${readerMinutes(sum(words))}.`),
+    // The button says "what they read". This says what we know.
+    shows: together(`${kept.length === 1 ? 'This one was' : `These ${kept.length} were`} open long enough to read. ${
+      cut === 1 ? 'The other one is' : `The other ${cut} are`} hidden.`),
   }
 }
 
@@ -112,19 +127,18 @@ export const between = (i: number, all: number) => (i === 0 ? '' : i === all - 1
 const listed = (parts: string[]) => parts.map((part, i) => between(i, parts.length) + part).join('')
 
 /**
- * The sender's note about sections they never opened. The names go inside the sentence,
- * or below it when there are more than three.
+ * The sender's note about the sections they never opened. Up to three names go inside the sentence.
+ * More are only a number, because the list right below the note says which ones.
  */
-export function noteFor(sections: number): { before: string; after: string; below: boolean } {
-  if (sections === 1) return { before: 'I never opened ', after: '. Please check it for me.', below: false }
-  if (sections <= 3) return { before: 'I never opened ', after: '. Please check these for me.', below: false }
-  return { before: together(`I never opened these ${sections} sections. Please check them for me:`), after: '', below: true }
+export function noteFor(never: number, all: number): { before: string; after: string; named: boolean } {
+  if (never <= 3) return { before: 'I never opened ', after: `. Please check ${never === 1 ? 'it' : 'these'} for me.`, named: true }
+  return { before: together(`I never opened ${never === all ? 'any' : never} of these ${all} sections. Please check them for me.`), after: '', named: false }
 }
 
-/** The note in one line, for the sender. More than three names would be too long here. */
-export function sayNote(names: string[]): string {
-  const { before, after, below } = noteFor(names.length)
-  return below ? before.replace(/:$/, '.') : before + listed(names.map((name) => `“${name}”`)) + after
+/** The same note for the sender, before it goes out. */
+export function sayNote(names: string[], all: number): string {
+  const { before, after, named } = noteFor(names.length, all)
+  return named ? before + listed(names.map((name) => `“${name}”`)) + after : before
 }
 
 // Left in by mistake? ----------------------------------------------------------------

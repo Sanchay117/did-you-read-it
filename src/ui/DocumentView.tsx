@@ -1,10 +1,10 @@
 /** What the person who opens the link sees. The example shows exactly the same screen. */
 import type { ComponentChildren } from 'preact'
-import { useState } from 'preact/hooks'
-import { inksOf, sideFor, slipFor } from '../message.ts'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { inksOf, sideFor, skipFor, slipFor } from '../message.ts'
 import { AVERAGE_SPEED, SCANNING_SPEED, STUDY } from '../reading.ts'
 import { wordsIn, type Section } from '../split.ts'
-import { CutNames, Sections, Slip, Top } from './parts.tsx'
+import { bringUp, calm, CutNames, Sections, SenderNote, Slip, Top, useLeaving } from './parts.tsx'
 
 interface DocumentViewProps {
   title: string
@@ -13,21 +13,54 @@ interface DocumentViewProps {
   cut: number
   /** What the cut sections are called. Our oldest links don't have the names, only how many there were. */
   cutNames?: string[]
+  /** The sender asks the reader to check the sections they never opened. */
+  tell?: boolean
   note?: string
   /** When our server noted the start and the sending. The example has neither. */
   times?: { opened: string; sent: string }
   /** A line above the sheet, for example that this is a sample. */
   label?: string
-  children?: ComponentChildren
+  /** What only the example has below the slip. It can take someone to a section. */
+  children?(goTo: (section: number) => void): ComponentChildren
 }
 
 const clock = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-export function DocumentView({ title, sections, seconds, cut, cutNames = [], note, times, label, children }: DocumentViewProps) {
+export function DocumentView({ title, sections, seconds, cut, cutNames = [], tell, note, times, label, children }: DocumentViewProps) {
   const [open, setOpen] = useState<boolean[]>(() => sections.map(() => false))
   const words = sections.map(wordsIn)
   const inks = seconds && inksOf(words, seconds)
-  const allOpen = open.every(Boolean)
+
+  const skip = seconds && skipFor(words, seconds)
+  const [only, setOnly] = useState(false)
+  const [leaving, leave] = useLeaving()
+  const all = sections.map((_, i) => i)
+  const shown = skip && only && !leaving ? skip.kept : all
+  const allOpen = shown.every((i) => open[i])
+
+  const readOnly = () => {
+    setOnly(true)
+    setOpen(open.map((value, i) => value || skip!.kept.includes(i)))
+    leave()
+  }
+  useEffect(() => {
+    // On a phone the list can be below the screen, and then nobody sees that anything happened.
+    if (only && !leaving) document.getElementById(`section-${shown[0]}`)?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' })
+  }, [only, leaving])
+
+  // We work out the names from the time ourselves, so the note can't say anything that isn't so.
+  const never = tell && seconds ? all.filter((i) => !seconds[i]) : []
+  const jump = useRef<number | null>(null)
+  const goTo = (...which: number[]) => {
+    jump.current = which[0]!
+    setOnly(false)
+    setOpen(open.map((value, i) => value || which.includes(i)))
+  }
+  useLayoutEffect(() => {
+    if (jump.current !== null) bringUp(jump.current, true, true)
+    jump.current = null
+  }, [open])
+  const slip = slipFor({ words, seconds, cut }, 'They')
 
   return (
     <>
@@ -37,26 +70,48 @@ export function DocumentView({ title, sections, seconds, cut, cutNames = [], not
           <h1 class="title">{title}</h1>
           <div class="rail">
             <div class="pinned">
-              <Slip text={slipFor({ words, seconds, cut }, 'They')} />
+              <Slip text={only ? { ...slip, takes: skip!.takes } : slip} />
               {note && (
                 <figure class="note">
                   <blockquote>{note}</blockquote>
                   <figcaption>Added by the sender. We didn’t measure this.</figcaption>
                 </figure>
               )}
-              {children}
+              {skip && (
+                <div class="next-step">
+                  <button type="button" class="button outlined wide-button" onClick={only ? () => setOnly(false) : readOnly}>
+                    {only ? `Show all ${all.length} sections` : 'Read only what they read'}
+                  </button>
+                  <p role="status">{only ? skip.shows : skip.leaves}</p>
+                </div>
+              )}
+              {children?.(goTo)}
             </div>
           </div>
+          {never.length > 0 && (
+            <SenderNote
+              names={never.map((i) => sections[i]!.heading)}
+              all={all.length}
+              onOpen={(place) => goTo(...(place === undefined ? never : [never[place]!]))}
+            />
+          )}
           <Sections
-            rows={sections.map((section, i) => ({
-              ...section, ink: inks ? inks[i]! : 'plain', side: seconds ? sideFor(seconds[i]!, words[i]!) : '',
+            rows={shown.map((i) => ({
+              ...sections[i]!, at: i,
+              ink: inks ? inks[i]! : 'plain',
+              side: seconds ? sideFor(seconds[i]!, words[i]!) : '',
+              leaving: only && !skip!.kept.includes(i),
             }))}
             isOpen={(i) => open[i]!}
             onToggle={(i) => setOpen(open.map((value, at) => (at === i ? !value : value)))}
           />
-          <button type="button" class="quiet" onClick={() => setOpen(open.map(() => !allOpen))}>
-            {allOpen ? 'Close all sections' : 'Open all sections'}
-          </button>
+          {only ? (
+            <button type="button" class="quiet" onClick={() => setOnly(false)}>Show all {all.length} sections</button>
+          ) : (
+            <button type="button" class="quiet" onClick={() => setOpen(open.map(() => !allOpen))}>
+              {allOpen ? 'Close all sections' : 'Open all sections'}
+            </button>
+          )}
           <CutNames names={cutNames} />
         </article>
 
@@ -96,7 +151,11 @@ export function DocumentView({ title, sections, seconds, cut, cutNames = [], not
               <li>Nobody is timing you.</li>
             </ul>
           )}
-          {times && <p class="ask-too">Do you get documents like this one? <a href="/#ask">Ask someone to read it first</a></p>}
+          {times && (
+            <p class="ask-too">
+              Do you get documents like this one? <a href="/#check">Check one that you got</a>, or <a href="/#ask">ask someone to read it first</a>.
+            </p>
+          )}
         </section>
       </main>
     </>

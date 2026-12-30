@@ -42,6 +42,12 @@ test('the reader learns that it was a PDF, and only from a real yes', async () =
   expect(await unlock(key, id, await lock(key, id, { ...document, pdf: '<b>yes</b>' as unknown as true }))).toEqual(document)
 })
 
+test('the same for a note about what they didn’t open', async () => {
+  const [id, key] = [randomUUID(), newKey()]
+  expect((await unlock(key, id, await lock(key, id, { ...document, tell: true }))).tell).toBe(true)
+  expect(await unlock(key, id, await lock(key, id, { ...document, tell: 'yes' as unknown as true }))).toEqual(document)
+})
+
 test('a wrong key, another row, or one changed letter opens nothing', async () => {
   const [id, key] = [randomUUID(), newKey()]
   const body = await lock(key, id, document)

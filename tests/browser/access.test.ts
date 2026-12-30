@@ -14,7 +14,7 @@ test('all screens pass the accessibility check and never scroll sideways', async
   await check()
   await seeResult(page)
   await check()
-  await page.getByRole('button', { name: /Cut what|Next: get the link/ }).click()
+  await page.getByRole('button', { name: /Cut what|Next, as it is/ }).first().click()
   await page.waitForTimeout(800)
   await check()
   const link = await getLink(page)

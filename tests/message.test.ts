@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE, STILL_IN_THERE } from '../src/example.ts'
-import { cutFor, inksOf, sideFor, slipFor, sum } from '../src/message.ts'
+import { EXAMPLE_SECTIONS, EXAMPLE_SLIP, EXAMPLE_TITLE, MISSED } from '../src/example.ts'
+import { findLeftIn } from '../src/left-in.ts'
+import { cutFor, inksOf, noteFor, sayNote, sideFor, skipFor, slipFor, sum } from '../src/message.ts'
 import { splitDocument, wordsIn } from '../src/split.ts'
 
 const plain = (text: string) => text.replaceAll('\u00a0', ' ')
@@ -24,11 +25,20 @@ describe('the 38-second example is true to our own rules', () => {
   })
 
   test('the lines nobody noticed are really in there, in sections that were never opened', () => {
-    expect(STILL_IN_THERE.length).toBeGreaterThan(1)
-    for (const line of STILL_IN_THERE) {
-      const at = sample.sections.findIndex(({ text }) => text.replaceAll('**', '').includes(line))
-      expect(EXAMPLE_SECTIONS[at], line).toMatchObject({ seconds: 0 })
+    for (const { section, parts } of MISSED) {
+      expect(sample.sections[section]!.text.replaceAll('**', '')).toContain(parts.join(''))
+      expect(EXAMPLE_SECTIONS[section]!.seconds).toBe(0)
     }
+  })
+
+  test('what is red there is what our list finds, and it doesn’t find the last one', () => {
+    const found = findLeftIn(sample)
+    const inSection = (section: number) => found.filter((line) => line.section === section).flatMap((line) => line.found)
+    const [first, second, last] = MISSED as [(typeof MISSED)[0], (typeof MISSED)[0], (typeof MISSED)[0]]
+    expect(inSection(first.section)[0]).toMatch(first.parts[1]!)
+    expect(inSection(second.section)).toEqual([second.parts[1]])
+    expect(last.parts).toHaveLength(1)
+    expect(inSection(last.section)).toEqual([])
   })
 
   test('cutting leaves three sections and saves the reader 20 minutes', () => {
@@ -39,6 +49,51 @@ describe('the 38-second example is true to our own rules', () => {
     expect(plain(Object.values(kept).flat().join(' '))).toBe(
       'They spent 38 seconds on this. It will take you about 2 minutes. They cut 11 of 14 sections before sending. The other 3 were open long enough to read.',
     )
+  })
+})
+
+describe('"Read only what they read"', () => {
+  const skip = (words: number[], seconds: number[]) => {
+    const it = skipFor(words, seconds)
+    return it && [plain(it.leaves), plain(it.takes), plain(it.shows)]
+  }
+
+  test('in the example, 22 minutes become 2', () => {
+    expect(skipFor(words, seconds)!.kept).toEqual([0, 7, 13])
+    expect(skip(words, seconds)).toEqual([
+      '3 sections, about 2 minutes instead of 22.',
+      'It will take you about 2 minutes.',
+      'These 3 were open long enough to read. The other 11 are hidden.',
+    ])
+  })
+
+  test('with one of them', () => {
+    expect(skip([100, 1000], [99, 0])).toEqual([
+      '1 section, less than a minute instead of 5.',
+      'It will take you less than a minute.',
+      'This one was open long enough to read. The other one is hidden.',
+    ])
+  })
+
+  test('is only there when it saves something', () => {
+    expect(skip([400, 400], [99, 99])).toBeNull() // nothing to hide
+    expect(skip([400, 400], [0, 1])).toBeNull() // nothing would be left
+    expect(skip([1000, 30], [99, 0])).toBeNull() // not even a minute
+  })
+})
+
+describe('"Tell them what I didn’t open"', () => {
+  const say = (names: string[], all = 14) => plain(sayNote(names, all))
+  test('names up to three, and counts more', () => {
+    expect(say(['Budget'])).toBe('I never opened “Budget”. Please check it for me.')
+    expect(say(['Budget', 'Risks'])).toBe('I never opened “Budget” and “Risks”. Please check these for me.')
+    expect(say(['Budget', 'Risks', 'Next steps'])).toBe('I never opened “Budget”, “Risks” and “Next steps”. Please check these for me.')
+    expect(say(Array.from({ length: 11 }, () => 'Budget'))).toBe('I never opened 11 of these 14 sections. Please check them for me.')
+    expect(say(Array.from({ length: 5 }, () => 'Budget'), 5)).toBe('I never opened any of these 5 sections. Please check them for me.')
+  })
+  test('the reader gets the same words', () => {
+    expect(noteFor(11, 14)).toMatchObject({ named: false, after: '' })
+    expect(noteFor(2, 14)).toMatchObject({ named: true, after: '. Please check these for me.' })
   })
 })
 

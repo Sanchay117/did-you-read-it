@@ -22,6 +22,8 @@ export interface Draft {
   spent: number[]
   open: number | null
   cut: boolean
+  /** They ask the reader to check the sections they never opened. */
+  tell?: boolean
   timed: boolean
   note: string
   /** Only there when the text came out of a PDF. */
@@ -85,6 +87,16 @@ export function cutNamesOf(draft: Draft): string[] {
   return draft.sections.flatMap(({ heading }, i) => (kept.includes(i) ? [] : [heading]))
 }
 
+/**
+ * The names of the sections that were never opened, for the sender's note. None when the
+ * time is left out: the reader's page works them out from the time, so nobody can make them up.
+ */
+export function neverOpened(draft: Draft): string[] {
+  if (!draft.timed) return []
+  const seconds = secondsOf(draft)
+  return draft.sections.flatMap(({ heading }, i) => (seconds[i] ? [] : [heading]))
+}
+
 /** Tells our server that reading has started. Safe to call again if it failed. */
 export async function noteStart(draft: Draft): Promise<Pick<Draft, 'id' | 'notedAt'>> {
   const id = await startReading(draft.secret, await fingerprints(draft.key, draft.sections))
@@ -113,6 +125,8 @@ export async function send(draft: Draft): Promise<SentItem> {
   const body = await lock(key, id, {
     title, note: draft.note.trim(), sample: draft.sample, sections: kept.map((i) => draft.sections[i]!),
     ...(cutNames.length && { cutNames }),
+    // Without the time there is no note either, and then we don't even say that there was going to be one.
+    ...(draft.tell && !draft.cut && neverOpened(draft).length && { tell: true as const }),
     ...(pdf && { pdf }),
   })
   if (draft.timed) await wait(secondsUnconfirmed(draft))

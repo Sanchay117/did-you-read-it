@@ -9,7 +9,7 @@ import type { LeftIn } from '../left-in.ts'
 import { sayPlace } from '../message.ts'
 import type { Section } from '../split.ts'
 
-const Quote = ({ parts }: Pick<LeftIn, 'parts'>) => <>{parts.map((part, i) => (i % 2 ? <mark class="wavy">{part}</mark> : part))}</>
+export const Quote = ({ parts }: Pick<LeftIn, 'parts'>) => <>{parts.map((part, i) => (i % 2 ? <mark class="wavy">{part}</mark> : part))}</>
 
 /** A chatbot can leave a dozen blanks. All of them at once would push everything else off the screen. */
 const AT_FIRST = 4

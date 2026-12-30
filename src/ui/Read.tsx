@@ -9,6 +9,8 @@ import { bringUp, Marks, Sections, Top, useArrive } from './parts.tsx'
 
 interface ReadProps {
   draft: Draft
+  /** They pressed something that looks left in by mistake, and want to see it in the text. */
+  toRed: boolean
   /** Called every few seconds and when leaving, so a refresh loses nothing. */
   onKeep(progress: Pick<Draft, 'spent' | 'open'>): void
   onDone(): void
@@ -23,7 +25,7 @@ const STOPPED: Record<Exclude<ClockState, 'running'>, string> = {
   away: 'The clock is stopped while you are away.',
 }
 
-export function Read({ draft, onKeep, onDone }: ReadProps) {
+export function Read({ draft, toRed, onKeep, onDone }: ReadProps) {
   const heading = useArrive(`Reading: ${draft.title}`)
   const words = useMemo(() => wordsOf(draft), [draft.sections])
   const marks = useMemo(() => cutAt(findLeftIn(draft)), [draft.sections])
@@ -63,7 +65,7 @@ export function Read({ draft, onKeep, onDone }: ReadProps) {
     clock.setOnScreen(!document.hidden, now())
     if (draft.open !== null) clock.openSection(draft.open, now())
     // They come back to a section further down.
-    if (draft.open) bringUp(draft.open, true)
+    if (draft.open || toRed) bringUp(draft.open ?? 0, true, toRed)
     for (const name of SIGNS) window.addEventListener(name, sign, { passive: true })
     document.addEventListener('visibilitychange', seen)
     window.addEventListener('pagehide', keep)
