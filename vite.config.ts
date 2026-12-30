@@ -53,6 +53,8 @@ export default defineConfig({
     'import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY': JSON.stringify(backendKey),
   },
   plugins: [shortLinks(), contentPolicy()],
+  // The browser tests look for the finished build here. Without this, some computers only answer at ::1.
+  preview: { host: '127.0.0.1', port: 4173, strictPort: true },
   build: {
     target: 'es2022',
     rolldownOptions: { input: ['index.html', 'example.html', 'r.html'] },
