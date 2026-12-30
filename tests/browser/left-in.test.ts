@@ -67,14 +67,8 @@ test('before you send: you see it below the section you never opened, and the re
   await expect(page.locator('.text mark')).toHaveText('Would you like me to turn this into a table?')
   await expect(page.locator('.text mark')).toBeInViewport({ ratio: 1 })
 
-  // Cutting takes out what you never read, and what is wrong with it.
+  // They can send it anyway. We still say it right above the button for the link.
   await seeResult(page)
-  await page.getByRole('button', { name: 'Cut what I didn’t read' }).click()
-  await expect(page.locator('.sections > li')).toHaveCount(2)
-  await expect(page.locator('.left-here')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /See .* in red/ })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await page.getByRole('button', { name: /^Next/ }).click()
   await expect(page.getByRole('button', { name: /See .* in red/ })).toBeVisible()
 
   const link = await getLink(page)

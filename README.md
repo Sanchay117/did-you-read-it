@@ -14,7 +14,7 @@ It is for the team lead who gets long plans, reports and tickets from coworkers 
 
 1. **Paste your document, or choose a PDF.** It is split into sections, and you see what looks left in by mistake. No account needed.
 2. **Read.** The page notes which section is open and for how long. The clock stops when you switch tabs, or when nothing moves for a while.
-3. **See your own result first.** Nobody else can. One button, "Cut what I didn't read", drops the sections you never gave time to, and tells you how many minutes that saves your reader. They see only the names of what you cut. If it all has to stay in, "Tell them what I didn't open" puts a note on their page instead: "I never opened 11 of these 14 sections. Please check them for me."
+3. **See your own result first.** Nobody else can. If you skipped some of it, you can go back and read it, or press "Tell them what I didn't open". That puts a note at the top of their page: "I never opened 11 of these 14 sections. Please check them for me."
 4. **Send.** You get a link. Your reader sees the time, the faded sections and the document. With "Read only what they read", our example takes them 2 minutes instead of 22.
 
 There is no AI in it. "Left in by mistake?" is a list of patterns, and it runs in your browser. [We tried it](tests/left-in) on documents it had never seen: it found something in all 21 that came straight from an AI, and gave three false alarms in 225 papers that people wrote before ChatGPT. In a text that someone has already cleaned up, there may be nothing left to find.
@@ -62,7 +62,7 @@ There are three ways to get a change in:
 
 What is different for code:
 
-- **Nothing gets cut.** You can't delete code because you didn't read it. "Tell them what I didn't open" puts a note at the top of the reviewer's page instead, and each file name in it jumps to that file.
+- **The note fits into the pull request.** "Tell them what I didn't open" names the files, and one button copies that sentence together with the link. On the reviewer's page, each name jumps to its file.
 - **Lines, not minutes.** Reading speeds come from studies of ordinary text. So we say "2 seconds for 402 lines", and what that means is up to you.
 - **Time to stare.** The clock stops after 5 minutes without movement, or up to 10 for a long file. That is our own choice: we found no study on sitting still over code. A laptop shows about 35 lines here, and [reviewers find fewer problems above 500 lines an hour](https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/), so one careful screen takes about 4 minutes.
 - **Files nobody reads don't count.** Lock files, built files, images, and files that were only renamed or deleted are in a list of their own.
@@ -81,7 +81,7 @@ If you start reading and never send, the text never leaves your browser. We keep
 
 - Time on a page doesn't prove that anyone understood it.
 - You can fake it by opening each section and waiting. But nobody can hurry it: a note that says 20 minutes means that 20 minutes went by.
-- Someone who edits the page's code can move time between sections, or rename the ones they cut. They still can't claim more in total than really passed since they started, plus those 10 seconds. The reader is told that too.
+- Someone who edits the page's code can move time between sections. They still can't claim more in total than really passed since they started, plus those 10 seconds. The reader is told that too. If they leave a section out, the reader sees how many are missing.
 - Someone can start over and send a better read. Each link shows one read, and we can't tell if there was another one before it.
 - If you read it on paper or in another app, we don't know. Say so in your one line, or leave the time out.
 - A document can have up to 100,000 characters. From a PDF it takes the words, the headings, the lists and the tables, but no pictures or charts. The sender and the reader are both told.

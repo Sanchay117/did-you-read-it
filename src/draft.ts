@@ -5,7 +5,7 @@
  */
 import { openLink, sendDocument, ServerTrouble, startReading } from './api.ts'
 import { shortName, type CodeExtra } from './change.ts'
-import { cutFor, pasteFor, sum } from './message.ts'
+import { pasteFor, sum } from './message.ts'
 import { fingerprints, linkPart, lock, newKey, newSecret, unlock } from './seal.ts'
 import { wordsIn, type Section, type SplitDocument } from './split.ts'
 
@@ -22,7 +22,6 @@ export interface Draft {
   /** Milliseconds on each section. */
   spent: number[]
   open: number | null
-  cut: boolean
   /** They ask the reader to check the sections, or the files, that they never opened. */
   tell?: boolean
   timed: boolean
@@ -74,7 +73,7 @@ export function newDraft({ title, sections }: SplitDocument, sample: boolean, mo
   return {
     title, sections, sample,
     key: newKey(), secret: newSecret(), id: null, notedAt: 0,
-    spent: sections.map(() => 0), open: 0, cut: false, timed: true, note: '',
+    spent: sections.map(() => 0), open: 0, timed: true, note: '',
     ...more,
   }
 }
@@ -84,16 +83,6 @@ export const wordsOf = (draft: Draft) => draft.sections.map(wordsIn)
 /** Whole seconds on each section. A section that was open at all has at least 1. */
 export const secondsOf = (draft: Draft) =>
   draft.spent.map((ms) => (ms > 0 ? Math.max(1, Math.floor(ms / 1000)) : 0))
-
-/** The sections that go in the link. */
-export const keptOf = (draft: Draft) =>
-  draft.cut ? cutFor(wordsOf(draft), secondsOf(draft)).kept : draft.sections.map((_, i) => i)
-
-/** What the sections that don't go in the link are called. The reader sees these names, so the sender sees them first. */
-export function cutNamesOf(draft: Draft): string[] {
-  const kept = keptOf(draft)
-  return draft.sections.flatMap(({ heading }, i) => (kept.includes(i) ? [] : [heading]))
-}
 
 /**
  * The names of the sections or files that were never opened, for the sender's note. None when the
@@ -123,33 +112,27 @@ const SLACK = 9
 /** Seconds we would still have to wait before our server can confirm the time we want to show. */
 export function secondsUnconfirmed(draft: Draft, now = Date.now()): number {
   if (!draft.id) return Infinity
-  const seconds = secondsOf(draft)
-  const claimed = sum(keptOf(draft).map((i) => seconds[i]!))
-  return Math.max(0, claimed - SLACK - (now - draft.notedAt) / 1000)
+  return Math.max(0, sum(secondsOf(draft)) - SLACK - (now - draft.notedAt) / 1000)
 }
 
 const wait = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000))
 
 export async function send(draft: Draft): Promise<SentItem> {
-  const { id, key, secret, title, pdf, code, askedBy } = draft
+  const { id, key, secret, title, sections, timed, pdf, code, askedBy } = draft
   if (!id) throw new ServerTrouble('unreachable', 'the start was never noted')
-  const kept = keptOf(draft)
-  const seconds = secondsOf(draft)
   const note = draft.note.trim()
   // Without the time there is no note about what they never opened, and then we don't even say that there was going to be one.
-  const never = draft.tell && !draft.cut ? neverOpened(draft) : []
-  const cutNames = cutNamesOf(draft)
+  const never = draft.tell ? neverOpened(draft) : []
   const body = await lock(key, id, {
-    title, note, sample: draft.sample, sections: kept.map((i) => draft.sections[i]!),
-    ...(cutNames.length && { cutNames }),
+    title, note, sample: draft.sample, sections,
     ...(never.length && { tell: true as const }),
     ...(code && { code: { aside: code.aside } }),
     ...(pdf && { pdf }),
   })
-  if (draft.timed) await wait(secondsUnconfirmed(draft))
+  if (timed) await wait(secondsUnconfirmed(draft))
   try {
     await sendDocument({
-      id, secret, body, kept, timed: draft.timed, seconds: draft.timed ? kept.map((i) => seconds[i]!) : null,
+      id, secret, body, kept: sections.map((_, i) => i), timed, seconds: timed ? secondsOf(draft) : null,
     })
   } catch (error) {
     // The answer to our first try may have got lost on the way. If the link opens, it was sent.
@@ -161,7 +144,7 @@ export async function send(draft: Draft): Promise<SentItem> {
   return {
     id, key, secret, title, sentAt: new Date().toISOString(),
     ...(askedBy && { askedBy }),
-    ...(code && { code: { paste: never.length || note ? pasteFor(shortNames(never, draft), note, draft.timed) : '' } }),
+    ...(code && { code: { paste: never.length || note ? pasteFor(shortNames(never, draft), note, timed) : '' } }),
   }
 }
 

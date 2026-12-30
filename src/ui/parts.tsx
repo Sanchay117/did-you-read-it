@@ -99,7 +99,7 @@ export interface Row {
   side: string
   /** The time is ticking, so a screen reader shouldn't read every change. */
   ticking?: boolean
-  /** Being cut or hidden right now. */
+  /** Being hidden right now. */
   leaving?: boolean
   /** What stands below its name, open or not. */
   below?: ComponentChildren
@@ -192,7 +192,7 @@ export function SenderNote({ names, all, onOpen }: SenderNoteProps) {
   )
 }
 
-/** What the sections that were cut are called, below the ones that are left. The sender and the reader see the same list. */
+/** What the missing sections are called, below the ones that are there. Only for links from before 31 December 2026. */
 export function CutNames({ names }: { names: string[] }) {
   if (!names.length) return null
   return (

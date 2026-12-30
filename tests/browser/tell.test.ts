@@ -11,7 +11,7 @@ const LONG = [
 const inList = (page: Page, name: string) => page.locator('.sections').getByRole('button', { name: new RegExp(`^${name}`) })
 const note = (page: Page) => page.locator('.sender-note')
 
-test('“Tell them what I didn’t open” puts a note on the reader’s page, and each name leads to its section', async ({ page, context }) => {
+test('“Tell them what I didn’t open” puts a note on the reader’s page, and each name leads to its section', async ({ page, context, isMobile }) => {
   await startReading(page)
   await page.waitForTimeout(1200)
   await seeResult(page)
@@ -23,9 +23,13 @@ test('“Tell them what I didn’t open” puts a note on the reader’s page, a
   await expectAccessible(page)
   await expectNoSidewaysScroll(page)
 
+  // The same in a small laptop window, with the browser's own bars around it.
+  if (!isMobile) await page.setViewportSize({ width: 1366, height: 650 })
   await page.getByRole('button', { name: 'Take it out' }).click()
-  await expect(page.getByRole('button', { name: 'Cut what I didn’t read' })).toBeVisible()
+  await expect(told).toHaveCount(0)
   await page.getByRole('button', { name: 'Tell them what I didn’t open' }).click()
+  await expect(page.getByText(/^You spent/)).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: 'Get the link' })).toBeInViewport({ ratio: 1 })
   // The reader's page works out the names from the time. Without it, there is no note.
   await page.getByLabel('Leave the time out').check()
   await expect(told).toHaveCount(0)

@@ -77,7 +77,7 @@ test('swapping the text after reading is noticed, and then no time is shown', as
     localStorage.setItem('dyri.draft', JSON.stringify(draft))
   })
   await page.reload()
-  await page.getByRole('button', { name: 'Next, as it is' }).click()
+  await page.getByRole('button', { name: 'Next, without a note' }).click()
   const link = await getLink(page)
   const reader = await context.newPage()
   await reader.goto(link)
@@ -105,12 +105,12 @@ test('pasted code is shown as text and never runs', async ({ page, context }) =>
   expect(await page.evaluate(() => 'hacked' in window)).toBe(false)
 })
 
-test('when our server is down, reading and cutting still work and we say so', async ({ page }) => {
+test('when our server is down, reading still works and we say so', async ({ page }) => {
   await page.route('**/rest/**', (route) => route.abort())
   await startReading(page)
   await page.waitForTimeout(1500)
   await seeResult(page)
-  await page.getByRole('button', { name: 'Cut what I didn’t read' }).click()
+  await page.getByRole('button', { name: 'Tell them what I didn’t open' }).click()
   await expect(page.getByText('We can’t reach our server, so there is no link yet. Your read is saved in this browser.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Get the link' })).toHaveCount(0)
   await page.unroute('**/rest/**')

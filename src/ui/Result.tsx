@@ -1,15 +1,13 @@
-/** Step 3: see your own result first. Then cut what you didn't read, or say which sections or files you didn't open. */
+/** Step 3: see your own result first. Then keep reading, or tell them which sections or files you never opened. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { ServerTrouble } from '../api.ts'
 import { patchOf } from '../change.ts'
-import {
-  cutNamesOf, keptOf, neverOpened, secondsOf, secondsUnconfirmed, send, shortNames, type Draft, type SentItem,
-} from '../draft.ts'
+import { neverOpened, secondsOf, secondsUnconfirmed, send, shortNames, type Draft, type SentItem } from '../draft.ts'
 import { findLeftIn } from '../left-in.ts'
-import { codeSlipFor, cutFor, sayFileNote, sayNote, sayThings, slipFor } from '../message.ts'
+import { codeSlipFor, sayFileNote, sayNote, sayThings, slipFor } from '../message.ts'
 import { AsideList } from './Code.tsx'
 import { LeftInHere } from './LeftIn.tsx'
-import { calm, CutNames, rowsFor, Sections, sizesOf, Slip, Top, useArrive, useLeaving } from './parts.tsx'
+import { calm, rowsFor, Sections, sizesOf, Slip, Top, useArrive } from './parts.tsx'
 
 interface ResultProps {
   draft: Draft
@@ -37,15 +35,13 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
   const { sections, code } = draft
   const isCode = code !== undefined
   const sizes = sizesOf(sections, isCode)
-  const seconds = secondsOf(draft)
-  const plan = cutFor(sizes, seconds)
+  const seconds = draft.timed ? secondsOf(draft) : null
   const never = neverOpened(draft)
 
-  const [deciding, setDeciding] = useState(!draft.cut && !draft.tell && (isCode ? never.length : plan.cut) > 0)
-  const [leaving, leave] = useLeaving()
+  const [unconfirmed] = useState(() => (draft.id ? secondsUnconfirmed(draft) > LONGEST_HOLD : false))
+  const [deciding, setDeciding] = useState(never.length > 0 && !draft.tell && !unconfirmed)
   const [sending, setSending] = useState(false)
   const [problem, setProblem] = useState('')
-  const [unconfirmed] = useState(() => (draft.id ? secondsUnconfirmed(draft) > LONGEST_HOLD : false))
 
   useEffect(() => {
     if (unconfirmed && draft.timed) onChange({ timed: false })
@@ -59,17 +55,15 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
     arrived.current = true
   }, [deciding])
 
-  const kept = keptOf(draft)
-  const shown = leaving || !draft.cut ? sections.map((_, i) => i) : kept
-  const shownSeconds = draft.timed ? kept.map((i) => seconds[i]!) : null
   const slip = isCode
-    ? codeSlipFor({ lines: sizes, seconds: shownSeconds, aside: code.aside.length, cut: 0 }, 'You')
-    : slipFor({ words: kept.map((i) => sizes[i]!), seconds: shownSeconds, cut: draft.cut ? plan.cut : 0 }, 'You')
-  const rows = rowsFor({ sections, sizes, seconds: draft.timed ? seconds : null, isCode })
+    ? codeSlipFor({ lines: sizes, seconds, aside: code.aside.length, cut: 0 }, 'You')
+    : slipFor({ words: sizes, seconds }, 'You')
+  const rows = rowsFor({ sections, sizes, seconds, isCode })
+  /** No section was open long enough. Then the best thing to do next is to read it. For code we can't say how long is enough. */
+  const hardlyRead = !isCode && !rows.some(({ ink }) => ink === 'enough')
 
   // Only in documents. A blank in code is code.
   const left = useMemo(() => (isCode ? [] : findLeftIn(draft)), [sections])
-  const still = left.filter(({ section }) => section === null || kept.includes(section))
   const leftIn = (section: number | null) => (
     <LeftInHere lines={left.filter((line) => line.section === section)} onGo={() => onBack(section ?? undefined)} />
   )
@@ -79,19 +73,9 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
     first?.focus({ preventScroll: true })
   }
 
-  const cut = () => {
-    onChange({ cut: true })
-    setDeciding(false)
-    leave()
-  }
-  /** Some things have to stay in, read or not, and code always does. Then the reader can at least know where to look. */
-  const tell = () => {
-    onChange({ tell: true })
-    setDeciding(false)
-  }
-  const undo = () => {
-    onChange({ cut: false, tell: false })
-    setDeciding(true)
+  const tell = (yes: boolean) => {
+    onChange({ tell: yes })
+    setDeciding(!yes)
   }
   const getLink = async () => {
     setSending(true)
@@ -112,43 +96,26 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
           <h1 class="title" ref={heading} tabIndex={-1}>{draft.title}</h1>
           <div class="rail"><div class="pinned" ref={pinned}>
             <Slip text={slip} />
-            {still.length > 0 && (
-              <p class="still-in"><button type="button" class="quiet" onClick={toFirstLeft}>Left in by mistake? See {sayThings(still.length)} in&nbsp;red</button></p>
+            {left.length > 0 && (
+              <p class="still-in"><button type="button" class="quiet" onClick={toFirstLeft}>Left in by mistake? See {sayThings(left.length)} in&nbsp;red</button></p>
             )}
             {deciding ? (
               <div class="next-step">
-                {isCode ? null : plan.kept.length > 0 ? (
-                  <>
-                    <button type="button" class="button wide-button" onClick={cut}>Cut what I didn’t read</button>
-                    <p>Leaves {plan.kept.length} of {sizes.length} sections. {plan.saves}</p>
-                  </>
-                ) : (
-                  <>
-                    <button type="button" class="button wide-button" onClick={() => onBack()}>Keep reading</button>
-                    <p>You can cut what you didn’t read. Here, that would leave nothing.</p>
-                  </>
-                )}
-                {never.length > 0 && (
-                  <>
-                    <button type="button" class={`button wide-button${isCode ? '' : ' outlined'}`} onClick={tell}>Tell them what I didn’t open</button>
-                    <p>{isCode ? 'Puts' : 'Cuts nothing. Puts'} a note at the top of their page.</p>
-                  </>
-                )}
-                {(isCode || plan.kept.length > 0) && <button type="button" class="quiet" onClick={() => onBack()}>Keep reading</button>}
-                <button type="button" class="quiet" onClick={() => setDeciding(false)}>{isCode ? 'Next, without a note' : 'Next, as it is'}</button>
+                {hardlyRead && <button type="button" class="button wide-button" onClick={() => onBack()}>Keep reading</button>}
+                <button type="button" class={`button wide-button${hardlyRead ? ' outlined' : ''}`} onClick={() => tell(true)}>Tell them what I didn’t open</button>
+                <p>Puts a note at the top of their page.</p>
+                {!hardlyRead && <button type="button" class="quiet" onClick={() => onBack()}>Keep reading</button>}
+                <button type="button" class="quiet" onClick={() => setDeciding(false)}>Next, without a note</button>
               </div>
             ) : (
               <div class="next-step">
-                {draft.cut && (
-                  <p class="done" role="status">
-                    <strong>{plan.saves}</strong> <button type="button" class="quiet" onClick={undo}>Undo</button>
-                  </p>
-                )}
                 {draft.tell && never.length > 0 && (
                   <div class="told" role="status">
                     <blockquote>{isCode ? sayFileNote(shortNames(never, draft)) : sayNote(never, sizes.length)}</blockquote>
-                    <p class="help">This will be at the top of their page{isCode && never.length > 3 && ', with the names of the files'}.</p>
-                    <button type="button" class="quiet" onClick={undo}>Take it out</button>
+                    <div class="below">
+                      <p class="help">This will be at the top of their page{isCode && never.length > 3 && ', with the names of the files'}.</p>
+                      <button type="button" class="quiet" onClick={() => tell(false)}>Take it out</button>
+                    </div>
                   </div>
                 )}
                 <label class="field">
@@ -200,9 +167,8 @@ export function Result({ draft, serverSilent, onChange, onRetry, onBack, onSent 
             )}
           </div></div>
           {leftIn(null)}
-          <Sections rows={shown.map((i) => ({ ...rows[i]!, at: i, leaving: leaving && !kept.includes(i), below: leftIn(i) }))} />
+          <Sections rows={rows.map((row, i) => ({ ...row, below: leftIn(i) }))} />
           {code && <AsideList aside={code.aside} counted={sections.map(patchOf)} />}
-          {!leaving && <CutNames names={cutNamesOf(draft)} />}
         </article>
       </main>
     </>
