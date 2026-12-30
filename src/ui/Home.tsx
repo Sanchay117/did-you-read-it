@@ -44,7 +44,10 @@ interface Origin {
   note?: string
 }
 
+/** The box ends every line the same way, so we do too. Otherwise a file from Windows looks like something they changed. */
 const inBox = (words: string) => words.replace(/\r\n?/g, '\n')
+/** A link and nothing else. Nobody spends time reading that, and a page like ours isn't allowed to open what is behind it. */
+const isLink = (words: string) => /^\s*https?:\/\/\S+\s*$/i.test(words)
 const inWords = (n: number) => n.toLocaleString('en')
 
 /** In a terminal, git shows one screen at a time, and copying that loses the rest. On a Mac this copies all of it. */
@@ -71,6 +74,7 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
   const code = asDocument ? null : change
   const document_ = useMemo(() => (code ? null : splitDocument(text.slice(0, MOST_CHARACTERS))), [text, !code])
   const tooLong = !code && text.length > MOST_CHARACTERS
+  const onlyLink = isLink(text)
   const isSample = untouched && Boolean(origin.sample)
   /** How to get a code change: as long as there is nothing in the box, or something is wrong with it. */
   const showWays = !text || (code !== null && 'trouble' in code)
@@ -105,7 +109,7 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
     setFile({ reading: true })
     const read = await readFile(chosen)
     if ('trouble' in read) setFile({ reading: false, trouble: read.trouble })
-    else fill(read)
+    else fill({ ...read, text: inBox(read.text) })
   }
 
   useEffect(() => {
@@ -180,6 +184,7 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
       ]
     }
     if (tooLong) return [<strong>That is {inWords(text.length)} characters. We take up to {inWords(MOST_CHARACTERS)}, about 40 pages. Send it in parts.</strong>]
+    if (onlyLink) return [<strong>We can’t open this link. Open it, copy everything, and paste it here.</strong>]
     if (!document_?.sections.length) return [null]
     return [
       <>
