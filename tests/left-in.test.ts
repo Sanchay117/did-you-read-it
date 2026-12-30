@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { cutAt, findLeftIn, placeIn } from '../src/left-in.ts'
 import { replyFor, sayPlace } from '../src/message.ts'
 import { splitDocument, wordsIn } from '../src/split.ts'
+import { ASKS } from './left-in/asks.ts'
 
 /** A line in the middle of an ordinary document with headings. */
 const within = (line: string) => `# Plan\n\n## Why\n\nWe lose two hours a week.\n\n## How\n\n${line}\n\n## When\n\nWe start on Monday.`
@@ -13,6 +14,7 @@ describe('blanks that nobody filled in', () => {
     ['Prepared by: [Your Name]', '[Your Name]'],
     ['Contact: [Name, Title, Email, Phone]', '[Name, Title, Email, Phone]'],
     ['We start on [Date] with the first group.', '[Date]'],
+    ['It runs from [Start Date] to [End Date].', '[End Date]'],
     ['The [Project Name] team meets weekly.', '[Project Name]'],
     ['**Owner:** [HR / People Operations]', '[HR / People Operations]'],
     ['The backlog grew by [X]% this year.', '[X]%'],
@@ -36,6 +38,28 @@ describe('blanks that nobody filled in', () => {
     ['The total is #REF! for the year.', '#REF!'],
   ])('%s', (line, blank) => {
     expect(found(within(line))).toContain(blank)
+  })
+})
+
+describe('a form that nobody filled in', () => {
+  const form = 'Owner: [Name]\nStart: [Date]\nBudget: $[Amount]'
+  const line = 'We work with [Partner A] on [a joint offering] [1]. Status: [Done]'
+
+  test('has three different blanks, and then everything else in brackets is one too', () => {
+    expect(found(within(`${form}\n${line}`))).toEqual(['[Name]', '[Date]', '$[Amount]', '[Partner A]', '[a joint offering]'])
+  })
+
+  test('with two of them, or the same one three times, we only take what we are sure of', () => {
+    expect(found(within(`Owner: [Name]\nStart: [Date]\n${line}`))).toEqual(['[Name]', '[Date]'])
+    expect(found(within(`Owner: [Name]\nBuyer: [Name]\nSeller: [Name]\n${line}`))).toEqual(['[Name]'])
+  })
+})
+
+/** The answers are what the AI wrote, word for word. How we did this is in tests/left-in/README.md. */
+describe('24 documents that we asked an AI for', () => {
+  const left = (name: string) => findLeftIn(splitDocument(readFileSync(`tests/left-in/answers/${name}.md`, 'utf8')))
+  test('three times it asked for details instead, and each of the other 21 has something left in', () => {
+    expect(ASKS.map(([name]) => name).filter((name) => !left(name).length)).toEqual(['case-study', 'late-launch', 'checkout'])
   })
 })
 
@@ -66,6 +90,7 @@ describe('what a chatbot said to the person who asked', () => {
 describe('what people write on purpose', () => {
   test.each([
     'He said the plan was “great [sic]” and left.',
+    '- [New] You can choose a PDF now.\n- [End of transcript]',
     '“We [the council] will pay for it,” she said. [Applause]',
     'Costs fell by 4% [1], and then rose again [12].',
     'See [the full report](https://example.com/report) for more.',

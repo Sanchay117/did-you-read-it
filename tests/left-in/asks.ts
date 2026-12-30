@@ -1,0 +1,28 @@
+// 24 requests in one line, the way a busy person would type them. All of them were written down before the first answer.
+// The first goes to the smaller model, the second to the larger one, and so on.
+export const ASKS: [name: string, ask: string][] = [
+  ['charter', 'Write a project charter for moving our office to a new building.'],
+  ['improvement', 'Write a performance improvement plan for one of my team members.'],
+  ['case-study', 'Write a customer case study about how a client uses our software.'],
+  ['job', 'Write a job description for a senior accountant.'],
+  ['risks', 'Write a risk assessment for our summer warehouse work.'],
+  ['press', 'Write a press release about our new product.'],
+  ['planning-day', 'Write an agenda and a briefing for our yearly planning day.'],
+  ['competitors', 'Write a competitor analysis for our coffee subscription.'],
+  ['late-launch', 'Write a review of why our product launch was late, and what we learned.'],
+  ['hotel', 'Write a sales proposal for a new client that runs hotels.'],
+  ['hiring', 'Write a hiring plan for next year.'],
+  ['checkout', 'Write a user research report about our checkout page.'],
+  ['recovery', 'Write a disaster recovery plan for our IT systems.'],
+  ['sick-leave', 'Write the part of our staff handbook about holidays and sick leave.'],
+  ['grant', 'Write a grant application for our food bank.'],
+  ['change', 'Write a change management plan for our new time tracking tool.'],
+  ['board', 'Write a board update for the third quarter.'],
+  ['kitchen', 'Write a cleaning and safety procedure for our restaurant kitchen.'],
+  ['loyalty', 'Write a product requirements document for a loyalty program.'],
+  ['partners', 'Write a partnership plan for two small companies that want to work together.'],
+  ['club', 'Write an annual report for our sports club.'],
+  ['booking', 'Write a technical design document for a booking system.'],
+  ['canada', 'Write a market entry plan for selling our shoes in Canada.'],
+  ['expenses', 'Write a travel and expenses policy.'],
+]
