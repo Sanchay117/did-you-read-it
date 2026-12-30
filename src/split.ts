@@ -115,16 +115,31 @@ function findHeadings(lines: string[]): Heading[] {
 /** "TL;DR" is in capitals in any document, so it doesn't tell us how this one writes its headings. */
 const isAbbreviation = ({ kind, text }: Heading) => kind === 'capitals' && text.replace(/\P{L}/gu, '').length < 5
 
+/**
+ * A chatbot likes to put its own title above the document's, so there are two of them. Cut at those,
+ * and one section has nearly everything in it. Then the real sections are the headings one level down.
+ */
+function areTitles(top: Heading[], below: Heading[], lines: string[]): boolean {
+  const wordsFrom = (start?: number, end?: number) => countWords(lines.slice(start, end).join('\n'))
+  return top.some(({ line }, i) => {
+    const end = top[i + 1]?.line ?? lines.length
+    return below.filter((heading) => heading.line > line && heading.line < end).length >= 3 && wordsFrom(line, end) > wordsFrom() / 2
+  })
+}
+
 /** One document uses one kind of heading for its sections. Pick the clearest kind it uses at least twice. */
-function sectionHeadings(all: Heading[]): Heading[] {
+function sectionHeadings(lines: string[], all = findHeadings(lines)): Heading[] {
   for (const kind of ['marked', 'numbered', 'named', 'bold', 'capitals', 'short'] as const) {
     if (kind === 'capitals' && all.filter((heading) => heading.kind === kind && !isAbbreviation(heading)).length < 2) continue
     // A line in capitals is a short line too.
     const ofKind = all.filter((heading) => heading.kind === kind || (kind === 'short' && heading.kind === 'capitals'))
     if (ofKind.length < 2) continue
     const levels = [...new Set(ofKind.map((heading) => heading.level))].sort((a, b) => a - b)
-    const level = levels.find((l) => ofKind.filter((heading) => heading.level === l).length >= 2)
-    return level === undefined ? ofKind : ofKind.filter((heading) => heading.level <= level)
+    const at = (level?: number) => ofKind.filter((heading) => heading.level === level)
+    const level = levels.findIndex((l) => at(l).length >= 2)
+    if (level < 0) return ofKind
+    const titles = kind === 'marked' && levels[level] === 1 && areTitles(at(1), at(levels[level + 1]), lines)
+    return ofKind.filter((heading) => heading.level <= levels[titles ? level + 1 : level]!)
   }
   return []
 }
@@ -184,7 +199,7 @@ function cutLongSection(section: Section): Section[] {
   if (countWords(section.text) <= LONGEST_SECTION) return [section]
   // At its own smaller headings, if it has them.
   const lines = section.text.split('\n')
-  const inside = sectionHeadings(findHeadings(lines).filter(({ kind }) => kind === 'marked' || kind === 'numbered'))
+  const inside = sectionHeadings(lines, findHeadings(lines).filter(({ kind }) => kind === 'marked' || kind === 'numbered'))
   if (inside.length >= 2) {
     const before = lines.slice(0, inside[0]!.line).join('\n').trim()
     const smaller = inside.map((heading, i) => ({
@@ -213,19 +228,25 @@ function joinWhileTooMany(sections: Section[]): Section[] {
   return list
 }
 
-/** A chatbot sometimes puts the whole document in one block of code. It is still a document, with its own headings. */
+/**
+ * A chatbot sometimes puts the whole document in one block of code. It is still a document, with its own headings.
+ * The block ends at its first closing line, or at the last one when the document has blocks of its own.
+ */
 function outOfItsBlock(text: string): string {
-  const block = /^(```|~~~).*\n([\s\S]+?)\n\1[ \t]*$/m.exec(text)
-  const inside = block?.[2] ?? ''
-  if (!block || inside.length < text.length / 2 || (inside.match(/^#{1,6} \S/gm)?.length ?? 0) < 3 || !/^## \S/m.test(inside)) return text
-  return `${text.slice(0, block.index)}${inside}${text.slice(block.index + block[0].length)}`.trim()
+  for (const pattern of [/^(```|~~~).*\n([\s\S]+?)\n\1[ \t]*$/m, /^(```|~~~)(?:markdown|md)\b.*\n([\s\S]+)\n\1[ \t]*$/m]) {
+    const block = pattern.exec(text)
+    const inside = block?.[2] ?? ''
+    if (!block || inside.length < text.length / 2 || (inside.match(/^#{1,6} \S/gm)?.length ?? 0) < 3 || !/^## \S/m.test(inside)) continue
+    return `${text.slice(0, block.index)}${inside}${text.slice(block.index + block[0].length)}`.trim()
+  }
+  return text
 }
 
 export function splitDocument(raw: string): SplitDocument {
   const text = outOfItsBlock(clean(raw))
   if (!text) return { title: '', sections: [] }
   const lines = text.split('\n')
-  let headings = sectionHeadings(findHeadings(lines))
+  let headings = sectionHeadings(lines)
 
   // The title is the first line, if it stands above everything else.
   let title = ''
