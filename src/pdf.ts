@@ -8,6 +8,8 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf
 import { pagesToText, type Bookmark, type Part, type PdfPage, type Piece } from './pages.ts'
 import { MOST_CHARACTERS } from './split.ts'
 
+type Library = typeof import('pdfjs-dist/legacy/build/pdf.mjs')
+
 export interface PdfText {
   text: string
   /** Pages without any text, for example scans. They are missing here. */
@@ -71,30 +73,85 @@ function turnOf(items: Item[]): number {
   return letters.indexOf(Math.max(...letters))
 }
 
+/** How far something is from the left and from the top, the way the page is read. */
+const placeOf = (across: number, up: number, turned: number) =>
+  ([[across, -up], [up, across], [-across, up], [-up, -across]] as const)[turned]!
+
 /** pdf.js gives these when a PDF doesn't say which letter a shape is. */
 const UNKNOWN = /[\u0000-\u0008\u000e-\u001f\ufffd]/g
 
 /** LaTeX calls its bold letters "BX" and "Medi". */
 const BOLD = /bold|black|heavy|demi|medi|CMBX|SFBX|CMSSBX/i
 
-/** Fonts only tell their name when a page is prepared for drawing, so we do that for one page with each font. */
-async function boldFonts(pages: PDFPageProxy[], fontsOn: Set<string>[]): Promise<Set<string>> {
+/** The middle of a small shape, from the left and from the top, and how big it is. */
+interface Dot { x: number; y: number; size: number }
+
+/** Every shape on a page that is about as wide as it is high. The dots of a list are among them. */
+function dotsIn({ fnArray, argsArray }: Awaited<ReturnType<PDFPageProxy['getOperatorList']>>, turned: number, { OPS, Util }: Library): Dot[] {
+  const dots: Dot[] = []
+  // Each step can move or stretch what comes after it, until the page goes back to how it was.
+  const before: number[][] = []
+  let now = [1, 0, 0, 1, 0, 0]
+  fnArray.forEach((step, i) => {
+    const args = argsArray[i]
+    if (step === OPS.save || step === OPS.paintFormXObjectBegin) before.push(now)
+    else if (step === OPS.restore || step === OPS.paintFormXObjectEnd) now = before.pop() ?? now
+    const change = step === OPS.transform ? args : step === OPS.paintFormXObjectBegin ? args[0] : undefined
+    if (change) now = Util.transform(now, change)
+    if (step !== OPS.constructPath || args[0] === OPS.endPath || !args[2]) return
+    const [left, bottom, right, top] = args[2]
+    const [a, b, c, d, e, f] = now as [number, number, number, number, number, number]
+    const [x, y] = [(left + right) / 2, (bottom + top) / 2]
+    const wide = Math.abs(a * (right - left)) + Math.abs(c * (top - bottom))
+    const high = Math.abs(b * (right - left)) + Math.abs(d * (top - bottom))
+    if (Math.abs(wide - high) > Math.max(wide, high) * 0.25) return
+    const [fromLeft, fromTop] = placeOf(a * x + c * y + e, b * x + d * y + f, turned)
+    dots.push({ x: fromLeft, y: fromTop, size: Math.max(wide, high) })
+  })
+  return dots
+}
+
+/** Writes a dot in front of every line that has one drawn there. The marks in a chart are bigger, and further from their text. */
+function writeDots(pieces: Piece[], dots: Dot[]): void {
+  for (let i = pieces.length - 1; i >= 0; i--) {
+    const piece = pieces[i]!
+    const before = pieces[i - 1]
+    if (!piece.text.trim() || piece.part || (before && !before.ends)) continue
+    const dot = dots.find(({ x, y, size }) => {
+      const [width, up, gap] = [size, piece.y - y, piece.x - x - size / 2].map((points) => points / piece.size) as [number, number, number]
+      return width > 0.15 && width < 0.5 && up > 0.15 && up < 0.5 && gap > 0.15 && gap < 1.3
+    })
+    if (dot) pieces.splice(i, 0, { ...piece, text: '\u2022 ', x: dot.x - dot.size / 2, width: dot.size, ends: false })
+  }
+}
+
+/**
+ * Two things only show when a page is prepared for drawing: what its fonts are called, and
+ * the dots of a list, which Chrome draws instead of writing them. So we prepare the pages
+ * where we need that, and don't draw them.
+ */
+async function lookCloser(pages: PDFPageProxy[], content: PdfPage[], turns: number[], library: Library): Promise<void> {
   const known = new Map<string, boolean>()
   for (const [i, page] of pages.entries()) {
-    if ([...fontsOn[i]!].every((font) => known.has(font))) continue
-    await page.getOperatorList().catch(() => {})
+    const words = content[i]!.pieces.filter(({ text }) => text.trim())
+    const saysItsParts = words.every(({ part }) => part)
+    if (saysItsParts && words.every(({ font }) => known.has(font))) continue
+    const steps = await page.getOperatorList().catch(() => undefined)
     await new Promise((done) => setTimeout(done))
-    for (const font of fontsOn[i]!) {
+    for (const { font } of words) {
+      if (known.has(font)) continue
       const { name = '', bold = false, black = false } = page.commonObjs.has(font) ? page.commonObjs.get(font) : {}
       known.set(font, bold || black || BOLD.test(name))
     }
+    if (steps && !saysItsParts) writeDots(content[i]!.pieces, dotsIn(steps, turns[i]!, library))
   }
-  return new Set([...known].filter(([, bold]) => bold).map(([font]) => font))
+  for (const { pieces } of content) for (const piece of pieces) piece.bold = known.get(piece.font) ?? false
 }
 
 /** Loads pdf.js. That can fail without a connection, and then there is nothing wrong with the PDF. */
 export async function prepare(): Promise<(data: ArrayBuffer) => Promise<PdfText>> {
-  const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const library = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const { getDocument, GlobalWorkerOptions } = library
   if (typeof Worker !== 'undefined') {
     const { default: PdfWorker } = await import('pdfjs-dist/legacy/build/pdf.worker.mjs?worker')
     GlobalWorkerOptions.workerPort ??= new PdfWorker()
@@ -106,7 +163,7 @@ export async function prepare(): Promise<(data: ArrayBuffer) => Promise<PdfText>
       disableFontFace: true, useSystemFonts: false, useWasm: false, maxImageSize: 1, fontExtraProperties: true,
     })
     try {
-      return await read(await loading.promise)
+      return await read(await loading.promise, library)
     } catch (error) {
       if (error instanceof PdfTrouble) throw error
       throw new PdfTrouble((error as Error).name === 'PasswordException' ? 'locked' : 'broken')
@@ -116,10 +173,10 @@ export async function prepare(): Promise<(data: ArrayBuffer) => Promise<PdfText>
   }
 }
 
-async function read(pdf: PDFDocumentProxy): Promise<PdfText> {
+async function read(pdf: PDFDocumentProxy, library: Library): Promise<PdfText> {
   const pages: PDFPageProxy[] = []
   const content: PdfPage[] = []
-  const fontsOn: Set<string>[] = []
+  const turns: number[] = []
   let id = 0
   let characters = 0
   let unknown = 0
@@ -143,9 +200,9 @@ async function read(pdf: PDFDocumentProxy): Promise<PdfText> {
       if (mark === 'edge' || (item.str.trim() && quarterOf(item) !== turned)) continue
       const text = item.str.replace(UNKNOWN, '')
       const [across, up] = item.transform.slice(4) as [number, number]
-      const [x, y] = [[across, -up], [up, across], [-across, up], [-up, -across]][turned]!
+      const [x, y] = placeOf(across, up, turned)
       pieces.push({
-        text, x: x!, y: y!, width: item.width, size: item.height, bold: false,
+        text, x, y, width: item.width, size: item.height, bold: false,
         font: item.fontName, ends: item.hasEOL, ...(mark && { part: mark }),
       })
       characters += item.str.length
@@ -156,11 +213,9 @@ async function read(pdf: PDFDocumentProxy): Promise<PdfText> {
     const [left, bottom, right, top] = page.view as [number, number, number, number]
     const [width, height] = [right - left, top - bottom]
     content.push(turned % 2 ? { width: height, height: width, pieces } : { width, height, pieces })
-    fontsOn.push(new Set(pieces.filter(({ text }) => text.trim()).map(({ font }) => font)))
+    turns.push(turned)
   }
-
-  const bold = await boldFonts(pages, fontsOn)
-  for (const { pieces } of content) for (const piece of pieces) piece.bold = bold.has(piece.font)
+  await lookCloser(pages, content, turns, library)
 
   const bookmarks: Bookmark[] = []
   const list = (items: Awaited<ReturnType<PDFDocumentProxy['getOutline']>>, level: number) => {
@@ -175,7 +230,7 @@ async function read(pdf: PDFDocumentProxy): Promise<PdfText> {
   if (!text) throw new PdfTrouble('only pictures', pdf.numPages)
   return {
     text,
-    emptyPages: fontsOn.flatMap((fonts, i) => (fonts.size ? [] : [i + 1])),
+    emptyPages: content.flatMap(({ pieces }, i) => (pieces.some(({ text }) => text.trim()) ? [] : [i + 1])),
     pages: pdf.numPages,
     hasGaps: unknown > 5 && unknown > characters * 0.005,
   }

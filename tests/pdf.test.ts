@@ -4,7 +4,7 @@ import { pagesToText, type Part, type Piece } from '../src/pages.ts'
 import { notesFor } from '../src/file.ts'
 import { PdfTrouble, prepare } from '../src/pdf.ts'
 import { splitDocument } from '../src/split.ts'
-import { lines, makePdf, type Words } from './make-pdf.ts'
+import { lines, makePdf, type Dot, type Words } from './make-pdf.ts'
 
 const readPdf = await prepare()
 const heading = (y: number, text: string, size = 14): Words => ({ text, y, size, bold: true })
@@ -81,6 +81,34 @@ test('lists stay lists, also when an item is longer than a line', async () => {
     '- Ask the team.\n- Wait for all of the answers, which took us more than a week the last time that we tried it.\n1. Send it.\n2. Celebrate.',
     '## Then', 'Rest.',
   ].join('\n\n'))
+})
+
+test('a list stays a list when its dots are drawn and not written', async () => {
+  const dots = (...rows: number[]): Dot[] => rows.map((y) => ({ dot: 3, x: 78, y: y - 3 }))
+  const page = [
+    heading(80, 'Steps'), ...dots(100, 114, 142),
+    ...lines(100, ['Ask the team.', 'Wait for all of the answers, which took us more than a week the last time that', 'we tried it.', 'Celebrate.'], { x: 88 }),
+    heading(180, 'Then'), ...lines(200, ['Rest.']),
+  ]
+  const text = await read([page])
+  expect(text).toBe([
+    '## Steps',
+    '- Ask the team.\n- Wait for all of the answers, which took us more than a week the last time that we tried it.\n- Celebrate.',
+    '## Then', 'Rest.',
+  ].join('\n\n'))
+  expect(await read([page], { turned: true })).toBe(text)
+})
+
+test('other shapes are not the dots of a list', async () => {
+  const text = await read([[
+    heading(80, 'Shops'), ...lines(100, ['Open until nine.']),
+    { dot: 7, x: 62, y: 97 }, // as big as the marks in a chart
+    ...lines(130, ['Closed on Sundays.']), { dot: 3, x: 40, y: 127 }, // too far to the left
+    { text: 'North', y: 160 }, { dot: 3, x: 110, y: 157 }, { text: 'South', x: 118, y: 160 }, // between two words
+    ...lines(190, ['The end.']), { dot: 3, x: 66, y: 200 }, // under the line
+    heading(220, 'Then'), ...lines(240, ['Rest.']),
+  ]])
+  expect(text).toBe('## Shops\n\nOpen until nine.\n\nClosed on Sundays.\n\nNorth South\n\nThe end.\n\n## Then\n\nRest.')
 })
 
 test('a table stays a table, with its empty cells and with cells of more than one line', async () => {
