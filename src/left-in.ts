@@ -39,17 +39,23 @@ const ONE_FIELD = new RegExp(`^(?:(?:${BEFORE_FIELD})(?:['’]s)?\\s+)*(?:${FIEL
 /** What someone still has to do: [Insert chart], [describe the problem], [check with legal]. */
 const TO_DO = /^(?:insert|add|enter|fill in|specify|describe|include|attach|provide|list|choose|select|pick|replace|link to|name of|number of|date of|amount of|type of|placeholder|to be|check|confirm|verify|ask|needs?|fix|e\.g\.)\b(?!\s*:)/i
 /** [X] weeks, [$X], [X%], [X-Y months] */
-const AN_X = /^(?:up to\s+)?[$£€₹]?\s?(?:X{1,4}|N)(?:[,.]X{2,3})*\s?(?:%|k|m|bn)?(?:\s?[-–—]\s?[$£€₹]?(?:X{1,4}|Y{1,4})%?)?(?:\s+(?:of\s+[XYN]|[a-z]+(?:\/[a-z]+)?))?$/
+const AN_X = /^(?:up to\s+)?[$£€₹]?\s?(?:X{1,4}|N)(?:[,.]X{2,3})*\s?(?:%|k|m|bn)?(?:\s?[-\u2013\u2014]\s?[$£€₹]?(?:X{1,4}|Y{1,4})%?)?(?:\s+(?:of\s+[XYN]|[a-z]+(?:\/[a-z]+)?))?$/
 /** What people really put between square brackets. */
-const NOT_A_BLANK = /^(?:sic|redacted|signed|end|image|photo|picture|figure|fig|table|chart|video|audio|footnote|note|source|see|accessed|online|emphasis|translated|updated?|draft|withdrawn|applause|laughter|inaudible|pause|break|page|cc|pdf|html|optional|edit|hidden|closed|new|crosstalk)\b/i
+const NOT_A_BLANK = /^(?:sic|redacted|signed|end$|end of|image|photo|picture|figure|fig|table|chart|video|audio|footnote|note|source|see|accessed|online|emphasis|translated|updated?|draft|withdrawn|applause|laughter|inaudible|pause|break|page|cc|pdf|html|optional|edit|hidden|closed|new$|crosstalk)\b/i
 
 /** [Name, Title, Email, Phone] */
 const inParts = (words: string) => words.split(/\s*(?:[/,&|]|\bor\b|\band\b)\s*/i).filter(Boolean)
 
+/** With this many different ones, the document is a form that nobody filled in. Then the rest of what is in brackets is a blank too. */
+const A_FORM = 3
+/** A footnote, or how far something is. People put those in brackets in any document. */
+const NEVER_A_BLANK = /^(?:[\d\s,;–-]+|done|in progress|not started|on hold|to do|high|medium|low|yes|no|x)$/i
+
 /** Is this a blank? `alone` is true when it is all there is on its line, in its cell or behind a colon. */
-function isBlank(inside: string, alone: boolean): boolean {
+function isBlank(inside: string, alone: boolean, inForm: boolean): boolean {
   const words = inside.replace(/[*_`"“”]/g, '').trim()
   if (!words || /\d{3}/.test(words) || NOT_A_BLANK.test(words)) return false
+  if (inForm && !NEVER_A_BLANK.test(words)) return true
   if (AN_X.test(words) || TO_DO.test(words) || /\byour\s+\p{L}{2}/iu.test(words) || /\bTB[DC]\b/.test(words)) return true
   const parts = inParts(words)
   if (parts.length && parts.every((part) => ONE_FIELD.test(part))) return true
@@ -144,16 +150,15 @@ type Span = [from: number, to: number]
 const all = (line: string, rules: RegExp[]): Span[] =>
   rules.flatMap((rule) => [...line.matchAll(rule)].map((found): Span => [found.index, found.index + found[0].length]))
 
-function blanksIn(line: string): Span[] {
-  const brackets = [...line.matchAll(BRACKETS)].flatMap((found): Span[] => {
+function bracketsIn(line: string, inForm: boolean): Span[] {
+  return [...line.matchAll(BRACKETS)].flatMap((found): Span[] => {
     const [before, after] = [line.slice(0, found.index), line.slice(found.index + found[0].length)]
     if (/^:\s*(?:https?:|\/|<)/.test(after)) return [] // [1]: https://...
     const alone = /(?:^|:\s*)$/.test(before) && /^[\s.*]*$/.test(after)
-    if (!isBlank(found[1]!, alone)) return []
+    if (!isBlank(found[1]!, alone, inForm)) return []
     // $[amount] and [X]% are one thing.
     return [[found.index - (/[$£€₹]$/.test(before) ? 1 : 0), line.length - after.length + (after.startsWith('%') ? 1 : 0)]]
   })
-  return [...brackets, ...all(line, OTHER_BLANKS)]
 }
 
 /** The whole sentence, because all of it was meant for someone else. */
@@ -204,11 +209,15 @@ const hasHeadings = ({ sections }: SplitDocument) =>
 /** Each different thing once, in the order of the document. */
 export function findLeftIn(document: SplitDocument): LeftIn[] {
   const chatbot = hasHeadings(document) ? [...CHATBOT, ...TO_WHO_ASKED] : CHATBOT
+  const texts = [document.title, ...document.sections.map(({ heading, text }) => `${heading}\n${text}`)].map(linesOf)
+  const sure = texts.flat().flatMap((line) => bracketsIn(line, false).map(([from, to]) => line.slice(from, to).toLowerCase()))
+  const inForm = new Set(sure).size >= A_FORM
   const first = new Map<string, LeftIn>()
   const lines: LeftIn[] = []
-  const look = (section: number | null, text: string) => {
-    for (const line of linesOf(text)) {
-      const spans = joined([...blanksIn(line), ...chatbotIn(line, chatbot)])
+  texts.forEach((text, i) => {
+    const section = i ? i - 1 : null
+    for (const line of text) {
+      const spans = joined([...bracketsIn(line, inForm), ...all(line, OTHER_BLANKS), ...chatbotIn(line, chatbot)])
       if (!spans.length) continue
       const found = spans.map(([from, to]) => line.slice(from, to))
       const before = found.map((words) => first.get(words.toLowerCase()))
@@ -220,9 +229,7 @@ export function findLeftIn(document: SplitDocument): LeftIn[] {
       found.forEach((words, i) => before[i] ?? first.set(words.toLowerCase(), here))
       lines.push(here)
     }
-  }
-  look(null, document.title)
-  document.sections.forEach(({ heading, text }, i) => look(i, `${heading}\n${text}`))
+  })
   return lines
 }
 
