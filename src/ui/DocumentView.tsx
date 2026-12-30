@@ -130,20 +130,30 @@ export function DocumentView({ title, sections, seconds, cut, cutNames = [], not
 
 function AboutCode({ timed, times }: { timed: boolean; times: DocumentViewProps['times'] }) {
   return (
-    <ul class="facts">
-      {timed ? (
-        <>
-          <li>Most people read code in their own editor, and we can’t see that. We only know which files were open here, and for how long.</li>
-          <li>Time on a file doesn’t prove that anyone understood it. And we don’t say how long it should take: reading speeds come from studies of ordinary text, not of code.</li>
-          <li>The clock ran only while a file was open in front of them. It stopped when they left the tab, or when nothing moved for at least 5 minutes. That is longer than for a document, because people stare at code.</li>
-          {times && <li>{sayWhen(times, 'code', 'file')}</li>}
-        </>
-      ) : (
-        <li>Any sender can leave the time out, for example when they read the code in their own editor. No time doesn’t mean no reading.</li>
-      )}
-      <li>Lines changed are the lines added plus the lines removed. We only know the files they pasted, so compare the number of files with the pull request.</li>
-      <li>After sending, nobody can change the result, and that includes the sender. They can start over and send you a new link, and we can’t tell you if they did.</li>
-      <li>Nobody is timing you.</li>
-    </ul>
+    <>
+      <ul class="facts">
+        {timed ? (
+          <>
+            <li>Most people read code in their own editor, and we can’t see that. We only know which files were open here, and for how long.</li>
+            <li>Time on a file doesn’t prove that anyone understood it.</li>
+          </>
+        ) : (
+          <li>Any sender can leave the time out, for example when they read the code in their own editor. No time doesn’t mean no reading.</li>
+        )}
+        <li>We only know the files they gave us, so compare the number of files with the pull request.</li>
+        <li>{AFTER_SENDING}</li>
+        <li>Nobody is timing you.</li>
+      </ul>
+      <HowWeMeasure>
+        <li>Lines changed are the lines added plus the lines removed.</li>
+        {timed && (
+          <>
+            <li>The clock ran only while a file was open in front of them. It stopped when they left the tab, or when nothing moved for at least 5 minutes. That is longer than for a document, because people stare at code.</li>
+            <li>We don’t say how long it should take. Reading speeds come from studies of ordinary text, not of code.</li>
+            {times && <li>{sayWhen(times, 'code', 'file')}</li>}
+          </>
+        )}
+      </HowWeMeasure>
+    </>
   )
 }
