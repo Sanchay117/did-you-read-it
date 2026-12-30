@@ -155,14 +155,17 @@ export function Home({ draft, sent, askedBy, withSample, onStart, onAsk, onConti
     }
     filled.current = true
     const plain = event.clipboardData?.getData('text/plain') ?? ''
+    // They opened a link that we couldn't, and this is what was behind it. So it takes the link's place.
+    const instead = plain !== '' && isLink(area.value)
+    if (instead) area.select()
     if (area.selectionStart === 0 && area.selectionEnd === area.value.length) {
       setOrigin({ text: plain, ours: false })
       setAsDocument(false)
     }
     const formatted = readChange(plain) ? null : readFormatted(event.clipboardData?.getData('text/html') ?? '', plain)
-    if (formatted === null) return
+    if (formatted === null && !instead) return
     event.preventDefault()
-    area.setRangeText(formatted, area.selectionStart, area.selectionEnd, 'end')
+    area.setRangeText(formatted ?? plain, area.selectionStart, area.selectionEnd, 'end')
     write(area.value)
   }
 
