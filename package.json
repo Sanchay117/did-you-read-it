@@ -16,7 +16,7 @@
     "check": "tsc --noEmit",
     "test": "vitest run tests/split.test.ts tests/clock.test.ts tests/seal.test.ts tests/message.test.ts tests/ask.test.ts tests/left-in.test.ts tests/pdf.test.ts",
     "test:rules": "vitest run tests/rules.test.ts tests/cheat.test.ts",
-    "test:rules:preview": "node scripts/with-preview.mjs npm run test:rules",
+    "test:rules:live": "node scripts/against-live.mjs",
     "test:browser": "playwright test"
   },
   "dependencies": {

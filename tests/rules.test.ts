@@ -5,8 +5,8 @@
  * These go through the web, the way a cheater would, not through the database's
  * own console, which skips the rules.
  *
- *   npm run test:rules            the backend on this computer
- *   npm run test:rules:preview    the one that is live
+ *   npm run test:rules                     the backend on this computer
+ *   npm run test:rules:live https://...    a site that is live, without an AWS account
  */
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
