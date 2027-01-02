@@ -157,6 +157,27 @@ describe('the list', () => {
     expect(line!.parts[2]).toMatch(/^ after .{20,40}after…$/)
   })
 
+  test('a long sentence is cut so that you still see what is wrong with it', () => {
+    const sentence = 'Paste a document you got, and you see how long it will take, and what looks left in by mistake, like "[insert current number]" or "As of my last update".'
+    const pasted = within(`You can use it on your own, too. ${sentence}`)
+    const doc = splitDocument(pasted)
+    const lines = findLeftIn(doc)
+    expect(lines.map((line) => line.parts.join(''))).toEqual(['…looks left in by mistake, like "[insert current number]" or "As of my last update".'])
+    expect(replyFor(900, lines, doc.sections, 'https://example.com')).toContain('- How: “…by mistake, like "[insert current number]" or "As of my…”')
+    // Pressing it still goes to the whole sentence.
+    expect(pasted.slice(...placeIn(pasted, lines[0]!)!)).toBe(sentence)
+  })
+
+  test.each([0, 40, 85, 99, 130, 400])('after %i characters, both the list and the reply show what the chatbot said', (length) => {
+    const said = 'as of my last update'
+    const before = 'and so on '.repeat(Math.ceil(length / 10)).slice(0, length).trimEnd()
+    const doc = splitDocument(within(`${before} ${said} ${'and then some '.repeat(20)}`.trim()))
+    const [line] = findLeftIn(doc)
+    expect(line!.parts.join('')).toContain(said)
+    expect(line!.parts[1]!.length).toBeLessThanOrEqual(102)
+    expect(replyFor(900, [line!], doc.sections, 'https://example.com')).toContain(said)
+  })
+
   test('finds the place in the text as it was pasted', () => {
     const pasted = within('| **Owner** | [Name] |\n|---|---|\n| Cost | **$X** |\n\n**Note:** I don’t have details about your company, so **these numbers** are examples.')
     const at = findLeftIn(splitDocument(pasted)).map((line) => pasted.slice(...placeIn(pasted, line)!))

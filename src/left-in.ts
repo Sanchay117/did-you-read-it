@@ -5,6 +5,7 @@
  * It is a list of patterns, in English. There is no AI in it, and the text stays in the browser.
  * It can't know what was a mistake, so all we ever do is ask.
  */
+import { around, beginning, ending } from './shorten.ts'
 import type { SplitDocument } from './split.ts'
 
 /** One line with something in it that looks left in. */
@@ -15,6 +16,8 @@ export interface LeftIn {
   parts: string[]
   /** What we found, in full. */
   found: string[]
+  /** Where in each of those the words are that gave it away. In a chatbot's sentence they can come late. */
+  clues: Span[]
   /** In how many other lines we found the same. A document can say [Name] ten times. */
   more: number
 }
@@ -193,18 +196,17 @@ function joined(spans: Span[]): Span[] {
 const LONGEST = 100
 const AROUND = 44
 
-const beginning = (text: string, most: number) => (text.length <= most ? text : `${text.slice(0, most).replace(/[\s,;:(]+\S*$/, '')}…`)
-const ending = (text: string, most: number) => (text.length <= most ? text : `…${text.slice(-most).replace(/^\S*\s/, '')}`)
-
 /** What we found with the words around it, from the start of the sentence to the end of it. */
-function partsOf(line: string, spans: Span[]): string[] {
+function partsOf(line: string, spans: Span[], clues: Span[]): string[] {
   const parts: string[] = []
   let at = 0
-  for (const [from, to] of spans) {
+  for (const [i, [from, to]] of spans.entries()) {
     const between = line.slice(at, from)
-    if (!parts.length) parts.push(ending(between.replace(/^.*[.!?]\s+(?=\S)/s, ''), AROUND))
+    const shown = around(line.slice(from, to), clues[i]!, LONGEST)
+    // When it starts in the middle of a long sentence, the sentence before that one is no help.
+    if (!i) parts.push(shown.startsWith('…') ? '' : ending(between.replace(/^.*[.!?]\s+(?=\S)/s, ''), AROUND))
     else parts.push(between.length <= AROUND ? between : `${beginning(between, AROUND / 2)} ${ending(between, AROUND / 2).slice(1)}`)
-    parts.push(beginning(line.slice(from, to), LONGEST))
+    parts.push(shown)
     at = to
   }
   return [...parts, beginning(line.slice(at).replace(/(?<=[.!?])\s.*$/s, ''), AROUND)]
@@ -233,7 +235,12 @@ export function findLeftIn(document: SplitDocument): LeftIn[] {
         before[0]!.more++
         continue
       }
-      const here: LeftIn = { section, parts: partsOf(line, spans), found, more: 0 }
+      const hits = [...bracketsIn(line, inForm), ...all(line, OTHER_BLANKS), ...all(line, chatbot)].sort((a, b) => a[0] - b[0])
+      const clues = spans.map(([from, to]): Span => {
+        const [start, end] = hits.find((hit) => hit[0] >= from && hit[1] <= to)!
+        return [start - from, end - from]
+      })
+      const here: LeftIn = { section, parts: partsOf(line, spans, clues), found, clues, more: 0 }
       found.forEach((words, i) => before[i] ?? first.set(words.toLowerCase(), here))
       lines.push(here)
     }

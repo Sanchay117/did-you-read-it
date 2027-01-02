@@ -8,6 +8,7 @@ import { MOST_BYTES, MOST_FILES, type Aside, type Trouble, type Why } from './ch
 import { visible } from './hidden.ts'
 import type { LeftIn } from './left-in.ts'
 import { inkFor, readerMinutes, sayEstimate, sayTime, sayTimeShort, type Ink } from './reading.ts'
+import { around } from './shorten.ts'
 import type { Section } from './split.ts'
 
 export interface Facts {
@@ -156,8 +157,8 @@ export function replyFor(words: number, left: LeftIn[], sections: Section[], lin
   const more = left.length - IN_A_REPLY
   // Only what we found, without the words around it. They know their own document, or they can search for it.
   const quotes = left.slice(0, IN_A_REPLY).map((line) => {
-    const quote = line.found.join(' … ')
-    return `- ${sayPlace({ ...line, more: 0 }, sections)}: “${quote.length > LONGEST_QUOTE ? `${quote.slice(0, LONGEST_QUOTE).replace(/\W+\w*$/, '')}…` : quote}”`
+    const quote = around(line.found.join(' … '), line.clues[0]!, LONGEST_QUOTE)
+    return `- ${sayPlace({ ...line, more: 0 }, sections)}: “${quote}”`
   })
   return [
     `Thanks for sending this. Before I read it, could you go through it once more? ${
