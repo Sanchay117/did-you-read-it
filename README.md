@@ -33,7 +33,7 @@ A visitor's browser talks straight to the database, so our own code can't be the
 | Swap the text after reading an easy one | Fingerprints of every section are stored at the start. If the text doesn't match, the reader is told, and no time is shown. |
 | Open or list someone's draft | Unsent documents are invisible to everyone. |
 
-[`tests/rules.test.ts`](tests/rules.test.ts) tries all of that through the web, the way a cheater would.
+[`tests/rules.test.ts`](tests/rules.test.ts) tries all of that through the web, the way a cheater would. The 24 tries from the [video](https://youtu.be/C60wOjeTTxc) are in [`tests/cheat.test.ts`](tests/cheat.test.ts), under the same names.
 
 ## Fair to the sender
 

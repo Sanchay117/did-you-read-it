@@ -11,7 +11,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createClient } from '@aws-amplifygen3/backend-client-js'
-import { afterAll, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { newKey, newSecret, fingerprints } from '../src/seal.ts'
 
 const local = () => JSON.parse(readFileSync('amplify.local.json', 'utf8')).local.endpoint as string
@@ -38,6 +38,9 @@ const send = (doc: { id: string; secret: string }, change: Record<string, unknow
   })
 
 const openLink = async (id: string) => (await backend.rpc('open_link', { id })).data as Record<string, unknown>[]
+
+// The live database sleeps when nobody uses it, and takes a moment to wake up.
+beforeAll(() => openLink(randomUUID()), 30_000)
 
 afterAll(async () => {
   await Promise.all(made.map((doc) => backend.rpc('delete_document', doc)))
