@@ -8,16 +8,16 @@ It is for the team lead who gets long plans, reports and tickets from coworkers 
 
 ## For the judges
 
-**The app:** https://THE-APPS-ADDRESS (no account needed)<br>
+**The app:** https://did-you-read-it.amplify.app (no account needed)<br>
 **The video:** https://youtu.be/C60wOjeTTxc (2 min 26 s)
 
 **See it in two minutes**
 
-1. **Be the reader.** Open [the example](https://THE-APPS-ADDRESS/example) and press "Read only what they read". 22 minutes become 2.
+1. **Be the reader.** Open [the example](https://did-you-read-it.amplify.app/example) and press "Read only what they read". 22 minutes become 2.
 2. **Be the sender.** Press "Try sending one", then "Start reading". Skim it for a few seconds, like on a busy day, and press "See my result". So far, only you can see it.
 3. **Send it.** Press "Tell them what I didn't open", then "Get the link". Open that link in a private window, which counts as a second person. This is what your reader gets.
-4. **Check one that you got.** Open [this page](https://THE-APPS-ADDRESS/#check) and paste something long that a chatbot wrote for you, or press "Use our sample". You get a polite reply to send back.
-5. **Try it with code.** Open [the same example for a pull request](https://THE-APPS-ADDRESS/example-code). Or paste the link of any public pull request on [the first page](https://THE-APPS-ADDRESS) and press "Open it".
+4. **Check one that you got.** Open [this page](https://did-you-read-it.amplify.app/#check) and paste something long that a chatbot wrote for you, or press "Use our sample". You get a polite reply to send back.
+5. **Try it with code.** Open [the same example for a pull request](https://did-you-read-it.amplify.app/example-code). Or paste the link of any public pull request on [the first page](https://did-you-read-it.amplify.app) and press "Open it".
 
 **What to check, and where**
 
@@ -25,10 +25,10 @@ It is for the team lead who gets long plans, reports and tickets from coworkers 
 |---|---|
 | Has anyone done this before? | Plenty of tools tell a sender what the reader did. On 28 December 2026 we looked for one that tells the reader how much the sender has read, and found none. It builds on an idea from 1992: see [Thanks](#thanks). |
 | Why does it need Amplify? | The sender can change any code that runs in their browser, so [the database has to be the one that says no](#why-it-needs-amplifys-database). Its rules are in [`migrations/`](migrations). One command puts them online together with the site. |
-| Can the time be faked? | Try it on the live database. In a copy of this repo, run `npm ci`, then `npm run test:rules:live https://THE-APPS-ADDRESS`. It takes about 20 seconds and needs no AWS account. It tries the [24 ways to cheat](tests/cheat.test.ts) from the video, with the key that every visitor has. What we can't stop is under [What it can't do](#what-it-cant-do). |
+| Can the time be faked? | Try it on the live database. In a copy of this repo, run `npm ci`, then `npm run test:rules:live https://did-you-read-it.amplify.app`. It takes about 20 seconds and needs no AWS account. It tries the [24 ways to cheat](tests/cheat.test.ts) from the video, with the key that every visitor has. What we can't stop is under [What it can't do](#what-it-cant-do). |
 | Was it built with the Amplify skill? | Yes. Here it is [being installed](docs/skill-installed.png), and [being used for the first deploy](docs/skill-used.png). |
 | Can you read my document? | No. Open your browser's network panel and press "Get the link". The request is called `send_document`, and the text in it is locked. [`src/seal.ts`](src/seal.ts) locks it, before anything is sent. |
-| What if nobody around me uses it? | You can still check what you got (step 4). Nobody else has to join, and nothing leaves your browser. Or [ask the sender to read it here first](https://THE-APPS-ADDRESS/#ask). |
+| What if nobody around me uses it? | You can still check what you got (step 4). Nobody else has to join, and nothing leaves your browser. Or [ask the sender to read it here first](https://did-you-read-it.amplify.app/#ask). |
 | Does "Left in by mistake?" find the right things? | [The test and its results](tests/left-in): it found something in all 21 documents that an AI wrote, and gave 3 false alarms in 225 papers that people wrote. |
 | Is it new for this contest? | Yes. The first commit is from 28 December 2026, three weeks after the contest opened. |
 
@@ -146,7 +146,7 @@ npm run test:rules     # tries to break the database rules
 npm run test:browser   # the whole thing in Chrome: laptop, phone, keyboard, accessibility
 ```
 
-`npm run test:rules:live https://THE-APPS-ADDRESS` tries to break the rules of the live database instead. For that one you need no Docker and no AWS account.
+`npm run test:rules:live https://did-you-read-it.amplify.app` tries to break the rules of the live database instead. For that one you need no Docker and no AWS account.
 
 Lines and files are counted the way git counts them. On 28 December 2026 we compared the two on 1,694 real commits from 49 projects on our own computer. In 1,631 of them every number was the same as git's. The other 63 were turned down with a reason: nothing in them to read, too big, or too many files.
 
