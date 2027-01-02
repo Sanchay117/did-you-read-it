@@ -17,6 +17,7 @@ It is for the team lead who gets long plans, reports and tickets from coworkers 
 2. **Be the sender.** Press "Try sending one", then "Start reading". Skim it for a few seconds, like on a busy day, and press "See my result". So far, only you can see it.
 3. **Send it.** Press "Tell them what I didn't open", then "Get the link". Open that link in a private window, which counts as a second person. This is what your reader gets.
 4. **Check one that you got.** Open [this page](https://THE-APPS-ADDRESS/#check) and paste something long that a chatbot wrote for you, or press "Use our sample". You get a polite reply to send back.
+5. **Try it with code.** Open [the same example for a pull request](https://THE-APPS-ADDRESS/example-code). Or paste the link of any public pull request on [the first page](https://THE-APPS-ADDRESS) and press "Open it".
 
 **What to check, and where**
 
