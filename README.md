@@ -36,7 +36,7 @@ A visitor's browser talks straight to the database, so our own code can't be the
 | Move a file of code to the ones that don't count | That list is part of every fingerprint, so the same thing happens. |
 | Open or list someone's draft | Unsent documents are invisible to everyone. |
 
-[`tests/rules.test.ts`](tests/rules.test.ts) tries all of that through the web, the way a cheater would.
+[`tests/rules.test.ts`](tests/rules.test.ts) tries all of that through the web, the way a cheater would. The 24 tries from the [video](https://youtu.be/C60wOjeTTxc) are in [`tests/cheat.test.ts`](tests/cheat.test.ts), under the same names.
 
 ## Fair to the sender
 
